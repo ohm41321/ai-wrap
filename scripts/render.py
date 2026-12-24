@@ -5,8 +5,10 @@ import base64
 import datetime as dt
 import json
 import os
+import pathlib
 import re
 import sys
+import webbrowser
 
 NEEDS = 15          # the first SCHEMA of collect.py with everything this page shows
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -225,15 +227,18 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("folder", help="the folder with wrap.json, for example ~/ai-wrap/2026")
     parser.add_argument("--share", action="store_true", help="write share.html without project names or the owner's words")
+    parser.add_argument("--open", action="store_true", help="show the page in the browser")
     args = parser.parse_args()
+    for stream in (sys.stdout, sys.stderr):
+        stream.reconfigure(encoding="utf-8", errors="replace")      # a pipe on Windows takes no Thai otherwise
     folder = os.path.abspath(os.path.expanduser(args.folder))
-    with open(folder + "/wrap.json") as handle:
+    with open(folder + "/wrap.json", encoding="utf-8") as handle:
         w = json.load(handle)
     if w.get("schema", 0) < NEEDS:
         raise SystemExit("wrap.json was written by an older collect.py: run it again first")
     custom = {}
     if os.path.isfile(folder + "/story.json") and not args.share:
-        with open(folder + "/story.json") as handle:
+        with open(folder + "/story.json", encoding="utf-8-sig") as handle:       # Notepad may put a mark in front
             custom = json.load(handle)
     if args.share:
         w = public(w)
@@ -241,19 +246,26 @@ def main():
     w["story"] = write_story(w, custom)
     w["story"]["card"] = w["story"]["persona"] if args.share else card_persona(w, custom)
     w["private"] = not args.share
-    with open(ASSETS + "/template.html") as handle:
+    with open(ASSETS + "/template.html", encoding="utf-8") as handle:
         page = handle.read()
-    with open(ASSETS + "/gsap.min.js") as handle:
+    with open(ASSETS + "/gsap.min.js", encoding="utf-8") as handle:
         gsap = handle.read()
-    with open(ASSETS + "/Chonburi-Regular.woff2", "rb") as handle:
-        font = base64.b64encode(handle.read()).decode()
+    fonts = {}
+    for mark, name in (("__FONT__", "Chonburi-Regular"), ("__TEXTFONT__", "NotoSansThai")):
+        with open(f"{ASSETS}/{name}.woff2", "rb") as handle:
+            fonts[mark] = base64.b64encode(handle.read()).decode()
     data = json.dumps(w, ensure_ascii=False, separators=(",", ":")).replace("<", "\\u003c")
-    page = page.replace("__GSAP__", gsap).replace("__FONT__", font).replace("__YEAR__", str(w["meta"]["year"])).replace("__DATA__", data)
+    for mark, font in fonts.items():
+        page = page.replace(mark, font)
+    page = page.replace("__GSAP__", gsap).replace("__YEAR__", str(w["meta"]["year"])).replace("__DATA__", data)
     target = folder + ("/share.html" if args.share else "/index.html")
-    with open(target, "w") as handle:
+    with open(target, "w", encoding="utf-8", newline="\n") as handle:
         handle.write(page)
     os.chmod(target, 0o600)
     print(target, f"{len(page) / 1e3:.0f} kB", "" if custom or args.share else "(default sentences, no story.json)")
+    if args.open:
+        if not webbrowser.open(pathlib.Path(target).as_uri()):
+            print("no browser found: open the file above yourself", file=sys.stderr)
 
 
 if __name__ == "__main__":

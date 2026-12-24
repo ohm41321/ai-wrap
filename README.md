@@ -22,9 +22,11 @@ npx skills add ohm41321/ai-wrap -g
 Or by hand:
 
 ```sh
-git clone https://github.com/ohm41321/ai-wrap.git ~/.claude/skills/ai-wrap   # Claude Code
-git clone https://github.com/ohm41321/ai-wrap.git ~/.codex/skills/ai-wrap    # Codex
+git clone https://github.com/ohm41321/ai-wrap.git "$HOME/.claude/skills/ai-wrap"   # Claude Code
+git clone https://github.com/ohm41321/ai-wrap.git "$HOME/.codex/skills/ai-wrap"    # Codex
 ```
+
+The same lines work in PowerShell on Windows.
 
 Then ask your agent for "AI Wrap" or "a recap of my year with Claude and Codex". It collects the numbers,
 writes headlines that fit your year and renders the page.
@@ -33,11 +35,20 @@ Without an agent, from the skill folder:
 
 ```sh
 python3 scripts/collect.py --year 2026            # writes ~/ai-wrap/2026/wrap.json
-python3 scripts/render.py ~/ai-wrap/2026           # index.html, private
+python3 scripts/render.py ~/ai-wrap/2026 --open    # index.html, private
 python3 scripts/render.py ~/ai-wrap/2026 --share   # share.html, for others
 ```
 
-Python 3.9 or newer, no packages. Made and tested on macOS; not tested on Linux or Windows.
+On Windows write `python` for `python3`.
+
+## macOS, Windows and Linux
+
+Python 3.9 or newer, no packages. Every change is tested on all three, with made-up sessions, and the page is drawn in
+Chrome on each. It has been used on a real year on macOS only: if a number looks wrong on your system, please open an issue.
+
+- **Windows**: `--tz` (another time zone than your own) needs `python -m pip install tzdata`. Nothing else does.
+- **WSL**: Windows and WSL keep separate sessions. Run it in each; you get two recaps.
+- **Linux**: the page brings its own Thai typeface, for systems without one.
 
 ![Two sections of the page: hours per project, and tokens per month](docs/sections.png)
 
@@ -80,10 +91,11 @@ npx skills add ohm41321/ai-wrap -g
 - อ่านเฉพาะไฟล์ในเครื่อง ไม่ส่งอะไรออกไปไหน
 - `index.html` เป็นของส่วนตัว มีชื่อโปรเจกต์และข้อความของคุณ ถ้าจะแชร์ให้ใช้ `share.html` หรือภาพที่บันทึกจากหน้าเว็บโดยติ๊กซ่อนชื่อไว้ และดูอีกครั้งก่อนโพสต์
 - Claude Code ลบ session เก่าหลัง 30 วัน ถ้าอยากได้ตัวเลขครบทั้งปี ให้เพิ่ม `cleanupPeriodDays` ใน `~/.claude/settings.json` ส่วนที่หายไปแล้วจะใช้ค่าประมาณ และหน้าเว็บบอกไว้ว่ากี่เปอร์เซ็นต์
-- ทดสอบบน macOS เท่านั้น
+- ใช้ได้ทั้ง macOS, Windows และ Linux (บน Windows พิมพ์ `python` แทน `python3`) ทดสอบทั้งสามระบบด้วยข้อมูลสมมติ ส่วนข้อมูลจริงทั้งปีลองบน macOS เท่านั้น
 
 ## License
 
-[MIT](LICENSE) for this project's own files. Two files in `assets/` keep their own licences: GSAP
-(`gsap.min.js`, unmodified, [GSAP standard licence](https://gsap.com/standard-license)) and the Chonburi typeface by Cadson
-Demak (`Chonburi-Regular.woff2`, [SIL Open Font License 1.1](assets/Chonburi-OFL.txt)).
+[MIT](LICENSE) for this project's own files. Three files in `assets/` keep their own licences: GSAP
+(`gsap.min.js`, unmodified, [GSAP standard licence](https://gsap.com/standard-license)), the Chonburi typeface by Cadson
+Demak (`Chonburi-Regular.woff2`, [SIL Open Font License 1.1](assets/Chonburi-OFL.txt)) and Noto Sans Thai, cut down to
+Thai and basic Latin (`NotoSansThai.woff2`, [SIL Open Font License 1.1](assets/NotoSansThai-OFL.txt)).

@@ -9,3 +9,7 @@ aliases.json
 .cache.sqlite*
 /index.html
 /share.html
+
+# other pictures that docs/demo.py draws
+docs/card.png
+docs/phone-*.png
