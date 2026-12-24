@@ -25,6 +25,11 @@ jobs:
       - uses: actions/setup-python@v7
         with:
           python-version: ${{ matrix.python }}
+      - name: Set Windows up like a computer at home       # these machines run on UTC and allow long paths
+        if: runner.os == 'Windows'
+        run: |
+          tzutil /s "SE Asia Standard Time"
+          Set-ItemProperty HKLM:\SYSTEM\CurrentControlSet\Control\FileSystem LongPathsEnabled 0
       - name: Self-test, as a new user runs it
         run: python scripts/check-skill.py
       - name: Self-test from Git Bash              # it sets TZ to a name that Windows reads as another time

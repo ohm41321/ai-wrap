@@ -264,7 +264,8 @@ def main():
     os.chmod(target, 0o600)
     print(target, f"{len(page) / 1e3:.0f} kB", "" if custom or args.share else "(default sentences, no story.json)")
     if args.open:
-        webbrowser.open(pathlib.Path(target).as_uri())
+        if not webbrowser.open(pathlib.Path(target).as_uri()):
+            print("no browser found: open the file above yourself", file=sys.stderr)
 
 
 if __name__ == "__main__":

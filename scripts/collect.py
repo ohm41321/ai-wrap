@@ -6,6 +6,7 @@ Standard library only, read-only on the sources, no network. Definitions of ever
 import argparse
 import bisect
 import collections
+import ctypes
 import datetime as dt
 import functools
 import glob
@@ -13,12 +14,12 @@ import hashlib
 import json
 import multiprocessing
 import os
-import pathlib
 import re
 import sqlite3
 import subprocess
 import sys
 import time
+import urllib.parse
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 SCHEMA = 16
@@ -47,6 +48,22 @@ def tidy(path):
     if path.startswith(("//?/", "//./")):       # the long form: //?/C:/x and //?/UNC/server/share
         path = re.sub(r"^UNC/", "//", path[4:])
     return path[:1].upper() + path[1:]
+
+
+def native(path):
+    """The path to open a file with. Windows finds nothing beyond 260 characters unless the path is in its long form."""
+    if os.name != "nt":
+        return path
+    path = os.path.normpath(path)
+    return "\\\\?\\UNC" + path[1:] if path.startswith("\\\\") else "\\\\?\\" + path
+
+
+def own_clock():
+    """Git Bash on Windows sets TZ to a name such as Asia/Bangkok. Windows takes that for another time, without a word."""
+    name = os.environ.get("TZ")
+    if os.name == "nt" and name and not re.fullmatch(r"[A-Za-z]{3}(?:[+-]?\d{1,2}(?::\d\d){0,2}(?:[A-Za-z]{3})?)?", name):
+        del os.environ["TZ"]        # also for the processes this one starts
+        ctypes.CDLL("ucrtbase")._tzset()
 
 
 def dumps(value, **options):
@@ -195,7 +212,9 @@ def programs(command):
         for word in part.split():
             if re.match(r"^[A-Za-z_]\w*=", word) or word in NOISE:
                 continue
-            name = re.sub(r"\.(?:exe|cmd|bat)$", "", re.split(r"[/\\]", word)[-1], flags=re.I)
+            if re.match(r"(?:[A-Za-z]:|\.\.?)\\", word):        # any other backslash is the shell's, as in \ls
+                word = word.replace("\\", "/")
+            name = re.sub(r"\.(?:exe|cmd|bat)$", "", word.rsplit("/", 1)[-1], flags=re.I)
             if re.match(r"^[A-Za-z][\w.+-]{0,30}$", name) and name != "Q":
                 found.append(name)
             break
@@ -252,7 +271,7 @@ FIRST_TYPE = re.compile(rb'\{\s*"type":\s*"([\w-]+)"')
 
 def each_record(path, record, d):
     """Call record() on every line of a transcript. A line that is not what it should be costs only itself."""
-    with open(path, "rb") as handle:
+    with open(native(path), "rb") as handle:
         for line in handle:
             try:
                 record(line)
@@ -405,7 +424,7 @@ ORDINAL = re.compile(rb'"ordinal":\s*(\d+)')
 
 
 def last_ordinal(path):
-    with open(path, "rb") as handle:
+    with open(native(path), "rb") as handle:
         return max((int(m.group(1)) for m in (ORDINAL.search(line[:200]) for line in handle) if m), default=0)
 
 
@@ -546,8 +565,8 @@ def work(job):
 # ---------------------------------------------------------------- sources
 
 def address(path):
-    """The file as an address for sqlite."""
-    return pathlib.Path(path).absolute().as_uri()
+    """A file as sqlite wants it. With a share (//server/x) the server has to stay in the path."""
+    return "file://" + ("" if path.startswith("/") else "/") + urllib.parse.quote(os.fsencode(path), safe="/:")
 
 
 def open_ro(path):
@@ -575,13 +594,20 @@ def find_homes(home):
     return [p for p in claude if p], [p for p in codex if p]
 
 
+def transcripts(root):
+    """Every .jsonl below a folder, hidden ones left out."""
+    for folder, below, names in os.walk(native(root), followlinks=True):
+        below[:] = [name for name in below if name[0] != "."]
+        yield from (tidy(os.path.join(folder, name)) for name in names if name.endswith(".jsonl") and name[0] != ".")
+
+
 def session_files(home):
     claude, codex = find_homes(home)
     jobs = []
     for root in real_unique(p + "/projects" for p in claude):
-        jobs += [("claude", tidy(f)) for f in glob.glob(glob.escape(root) + "/**/*.jsonl", recursive=True)]
+        jobs += [("claude", f) for f in transcripts(root)]
     for root in real_unique([p + "/" + s for p in codex for s in ("sessions", "archived_sessions")]):
-        jobs += [("codex", tidy(f)) for f in glob.glob(glob.escape(root) + "/**/*.jsonl", recursive=True)]
+        jobs += [("codex", f) for f in transcripts(root)]
     return jobs
 
 
@@ -660,7 +686,7 @@ def read_orca(home, lo, hi):
 # ---------------------------------------------------------------- project names
 
 CONTAINERS = {"code", "projects", "personal", "desktop", "documents", "downloads", "videos", "music", "src", "dev", "repos",
-              "github", "work", "workspace", "workspaces", "orca", "movies", "pictures", "git", "sites", "developer", "source"}
+              "github", "work", "workspace", "workspaces", "orca", "movies", "pictures", "git", "sites", "developer"}
 OUTSIDE = "นอกโปรเจกต์"      # home, Desktop, Downloads
 UNKNOWN = "ไม่ทราบโปรเจกต์"   # the transcript is gone and the log kept no folder
 SCRATCH, LOOSE = "งานชั่วคราว (temp)", "แชต Codex ทั่วไป"
@@ -699,13 +725,17 @@ class Projects:
     # What comes before the folders a person made: a disk (also D:, a share, Git Bash's /c), then somebody's home
     MOUNT = re.compile(r"^(?:/Volumes/[^/]+|/mnt/[^/]+|(?:/run)?/media/[^/]+/[^/]+|//[^/]+/[^/]+|[A-Z]:|/[a-z](?=/Users/)|/var/www|/srv)?"
                        r"(?:/(?i:Users|home)/[^/]+)?(?=/|$)")
-    TEMP = re.compile(r"/(?:private|tmp|var/(?:folders|tmp)|dev/shm)(?:/|$)")
+    TEMP = re.compile(r"/private/|/tmp|/var/(?!www(?:/|$))|/dev/shm(?:/|$)")
+    WINDOWS = re.compile(r"[A-Z]:|//|/mnt/[a-z](?:/|$)")        # the last one is how WSL sees a disk of Windows
     WINDOWS_TEMP = re.compile(r"/(?:AppData/Local|Windows)/Temp(?:/|$)", re.I)       # the first one is inside the home
+    ONEDRIVE = re.compile(r"OneDrive(?: - .+)?", re.I)          # where Windows can keep Documents and Desktop
 
-    @staticmethod
-    def root(cwd):
+    def root(self, cwd):
         """The folder a Claude worktree belongs to."""
-        return re.sub(r"/\.claude/worktrees/.*$", "", tidy(cwd))
+        cwd = tidy(cwd)
+        if self.home[1:2] == ":":       # Git Bash writes C:/x as /c/x
+            cwd = re.sub(r"^/([a-z])(?=/|$)", lambda disk: disk.group(1).upper() + ":", cwd)
+        return re.sub(r"/\.claude/worktrees/.*$", "", cwd)
 
     def remote(self, cwd):
         if cwd in self.repos:
@@ -738,11 +768,12 @@ class Projects:
         a, b = (cwd.lower(), self.home.lower()) if cwd[1:2] == ":" else (cwd, self.home)       # Windows ignores case
         inside_home = a == b or a.startswith(b + "/")
         inside = cwd[len(self.home):] if inside_home else self.MOUNT.sub("", cwd)
-        if (not inside_home and self.TEMP.match(cwd)) or self.WINDOWS_TEMP.match(inside) or "/orca/chat-scratch/" in cwd:
+        windows = self.WINDOWS.match(cwd)
+        if (not inside_home and self.TEMP.match(cwd)) or (windows and self.WINDOWS_TEMP.match(inside)) or "/orca/chat-scratch/" in cwd:
             url = self.remote(cwd)
             return (self.repo_name(url) if url else SCRATCH), ""
         parts = [p for p in inside.split("/") if p]
-        if parts and parts[0].lower().startswith("onedrive"):       # where Windows can keep Documents and Desktop
+        if windows and parts and self.ONEDRIVE.fullmatch(parts[0]):
             parts.pop(0)
         space = ""
         if parts[:2] == ["orca", "workspaces"] and len(parts) > 2:
@@ -758,7 +789,7 @@ class Projects:
             return self.repo_name(url), space
         if parts[:2] == [".codex", "worktrees"]:
             parts = parts[3:]       # ~/.codex/worktrees/<id>/<repository>
-        while parts and parts[0].lower() in CONTAINERS:
+        while parts and (parts[0].lower() in CONTAINERS or (windows and parts[0].lower() == "source")):
             parts.pop(0)
         return (parts[0] if parts else OUTSIDE), space
 
@@ -1224,6 +1255,7 @@ def main():
     args = parser.parse_args()
     for stream in (sys.stdout, sys.stderr):
         stream.reconfigure(encoding="utf-8", errors="replace")      # a pipe on Windows takes no Thai otherwise
+    own_clock()
     home = tidy(os.path.abspath(os.path.expanduser(args.home)))
     out = tidy(os.path.abspath(os.path.expanduser(args.out or f"{home}/ai-wrap/{args.year}")))
     os.makedirs(out, exist_ok=True)
@@ -1240,11 +1272,15 @@ def main():
     db = sqlite3.connect(store)
     os.chmod(store, 0o600)
     db.execute("create table if not exists digest (path text primary key, stamp text, body text)")
+    for (path,) in db.execute("select path from digest").fetchall():
+        if path != tidy(path):      # from a version that kept Windows' own spelling: the same file, not a deleted one
+            db.execute("update or ignore digest set path = ? where path = ?", (tidy(path), path))
+            db.execute("delete from digest where path = ?", (path,))
     kept = dict((p, (s, b)) for p, s, b in db.execute("select path, stamp, body from digest"))
     done, jobs, stamps, failed = {}, [], {}, []
     for tool, path in session_files(home):
         try:
-            info = os.stat(path)
+            info = os.stat(native(path))
         except FileNotFoundError:
             continue
         except OSError as error:

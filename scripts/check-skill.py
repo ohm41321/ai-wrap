@@ -48,9 +48,9 @@ def clean(**more):
     return {k: v for k, v in {**os.environ, "CLAUDE_CONFIG_DIR": "", "CODEX_HOME": "", **more}.items() if v is not None}
 
 
-def collect(home, tz="UTC", computer="UTC"):
+def collect(home, tz="UTC", computer="UTC", jobs="2"):
     """computer: its own zone, as "ICT-7" for seven hours ahead, which Windows understands too."""
-    run = subprocess.run([sys.executable, "-B", HERE + "/collect.py", "--year", "2026", "--tz", tz, "--home", home, "--jobs", "2"],
+    run = subprocess.run([sys.executable, "-B", HERE + "/collect.py", "--year", "2026", "--tz", tz, "--home", home, "--jobs", jobs],
                          capture_output=True, encoding="utf-8", env=clean(TZ=computer))
     if run.returncode:
         raise SystemExit("collect.py failed:\n" + run.stderr[-2000:])
@@ -250,6 +250,9 @@ def test_windows(home):
     with open(f"{deep}\\agent-{'y' * 100}.jsonl", "w", encoding="utf-8") as handle:
         handle.write(json.dumps(reply(at("07-01", "12:01:00"), "m1", 5)) + "\n")
     check("a file with a very long path counts", collect(home)["totals"]["claude"], 5)
+    for n in range(70):
+        write(home, f".claude/projects/-w/many{n}.jsonl", [said(at("07-02", "12:00:00"), "go")])
+    check("more sessions and processors than Windows can wait for at once", collect(home, jobs="100")["totals"]["sessions"], 71)
     shutil.rmtree("\\\\?\\" + os.path.normpath(home + "/.claude"))
 
 
@@ -298,6 +301,12 @@ def test_damage(home):
     check("bad records are skipped and counted", (w["totals"]["prompts"], w["totals"]["tokens"], w["crew"]["counts"]["bad_lines"]), (4, 12, 6))
     check("a log nothing can check is reported", (w["totals"]["estimated"], w["coverage"]["claude_log_not_counted"]), (0, 7_200_000_000))
     check("a disk is not a project", {"shop", "game"} <= {p["name"] for p in w["projects"]}, True)
+    if hasattr(os, "geteuid") and os.geteuid():         # root may read everything
+        locked = os.path.dirname(write(home, ".claude/projects/-locked/s2.jsonl", [said(at("07-01", "13:00:00"), "behind a lock")]))
+        os.chmod(locked, 0o400)
+        check("a session that cannot be read is reported", collect(home)["coverage"]["unreadable"], 1)
+        os.chmod(locked, 0o700)
+        os.remove(locked + "/s2.jsonl")
     run = render(home)
     check("such a year renders", (run.returncode, run.stderr[-300:]), (0, ""))
 
