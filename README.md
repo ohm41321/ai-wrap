@@ -22,11 +22,11 @@ npx skills add ohm41321/ai-wrap -g
 Or by hand:
 
 ```sh
-git clone https://github.com/ohm41321/ai-wrap.git ~/.claude/skills/ai-wrap   # Claude Code
-git clone https://github.com/ohm41321/ai-wrap.git ~/.codex/skills/ai-wrap    # Codex
+git clone https://github.com/ohm41321/ai-wrap.git "$HOME/.claude/skills/ai-wrap"   # Claude Code
+git clone https://github.com/ohm41321/ai-wrap.git "$HOME/.codex/skills/ai-wrap"    # Codex
 ```
 
-On Windows, in PowerShell, these are the same.
+The same lines work in PowerShell on Windows.
 
 Then ask your agent for "AI Wrap" or "a recap of my year with Claude and Codex". It collects the numbers,
 writes headlines that fit your year and renders the page.

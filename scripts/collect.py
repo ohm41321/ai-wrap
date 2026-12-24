@@ -1219,8 +1219,8 @@ def main():
     args = parser.parse_args()
     for stream in (sys.stdout, sys.stderr):
         stream.reconfigure(encoding="utf-8", errors="replace")      # a pipe on Windows takes no Thai otherwise
-    home = tidy(os.path.abspath(args.home))
-    out = tidy(os.path.abspath(args.out or f"{home}/ai-wrap/{args.year}"))
+    home = tidy(os.path.abspath(os.path.expanduser(args.home)))
+    out = tidy(os.path.abspath(os.path.expanduser(args.out or f"{home}/ai-wrap/{args.year}")))
     os.makedirs(out, exist_ok=True)
     os.chmod(out, 0o700)
     lo, hi = bounds(args.year, args.tz)
