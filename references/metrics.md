@@ -86,8 +86,13 @@ are from that year; they show how large a mistake was, not what to expect.
 
 - Windows reads and writes text files in an old code page unless told `encoding="utf-8"`. The log then counts as broken and
   is left out without a word, or the first Thai letter ends the run. Name the encoding in every `open()` and for both streams.
-- One Windows folder has many spellings: `C:\x`, `c:\x`, `\\?\C:\x`, Git Bash's `/c/x`. `tidy()` makes them one. Its temp folder
-  lies inside the home, and Documents can lie inside OneDrive.
+- One Windows folder has many spellings: `C:\x`, `c:\x`, `\\?\C:\x`, Git Bash's `/c/x`. `tidy()` and `Projects.root()` make
+  them one. Its temp folder lies inside the home, and Documents can lie inside OneDrive. What holds for Windows only
+  (`source\repos`, OneDrive) is applied to Windows paths only: on a Mac, `~/source` can be a project.
+- Git Bash sets `TZ=Asia/Bangkok`. Windows reads only the form `ICT-7` and takes the other for UTC with a summer time, so every
+  hour and some days were wrong without a word. `own_clock()` removes such a name before the first time is converted.
+- Windows finds no file whose path is longer than 260 characters unless it is opened in its long form: `native()`. GitHub's
+  machines allow long paths, a computer at home mostly does not, so the workflow switches that off before it tests.
 - `ZoneInfo` finds nothing on Windows without the `tzdata` package, not even UTC. Without `--tz` no zone data is needed.
 - A Linux without a Thai typeface showed the whole page as boxes. Noto Sans Thai is embedded as the last choice, so a Mac or
   Windows keeps its own.

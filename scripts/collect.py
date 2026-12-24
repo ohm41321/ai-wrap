@@ -6,7 +6,6 @@ Standard library only, read-only on the sources, no network. Definitions of ever
 import argparse
 import bisect
 import collections
-import ctypes
 import datetime as dt
 import functools
 import glob
@@ -62,6 +61,7 @@ def own_clock():
     """Git Bash on Windows sets TZ to a name such as Asia/Bangkok. Windows takes that for another time, without a word."""
     name = os.environ.get("TZ")
     if os.name == "nt" and name and not re.fullmatch(r"[A-Za-z]{3}(?:[+-]?\d{1,2}(?::\d\d){0,2}(?:[A-Za-z]{3})?)?", name):
+        import ctypes               # here, because a small Linux may come without it
         del os.environ["TZ"]        # also for the processes this one starts
         ctypes.CDLL("ucrtbase")._tzset()
 
@@ -1246,6 +1246,7 @@ def complete_from(known, logged, factor):
 
 
 def main():
+    own_clock()
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--year", type=int, default=dt.date.today().year)
     parser.add_argument("--home", default=os.path.expanduser("~"), help="home folder to read (tests use a fake one)")
@@ -1255,7 +1256,6 @@ def main():
     args = parser.parse_args()
     for stream in (sys.stdout, sys.stderr):
         stream.reconfigure(encoding="utf-8", errors="replace")      # a pipe on Windows takes no Thai otherwise
-    own_clock()
     home = tidy(os.path.abspath(os.path.expanduser(args.home)))
     out = tidy(os.path.abspath(os.path.expanduser(args.out or f"{home}/ai-wrap/{args.year}")))
     os.makedirs(out, exist_ok=True)
