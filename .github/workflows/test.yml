@@ -27,6 +27,12 @@ jobs:
           python-version: ${{ matrix.python }}
       - name: Self-test, as a new user runs it
         run: python scripts/check-skill.py
+      - name: Self-test from Git Bash              # it sets TZ to a name that Windows reads as another time
+        if: runner.os == 'Windows'
+        shell: bash --login -eo pipefail {0}
+        run: |
+          echo "TZ=$TZ"
+          python scripts/check-skill.py
       - name: Self-test with time zone data        # Windows has none of its own
         if: runner.os == 'Windows'
         run: |

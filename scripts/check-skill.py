@@ -3,9 +3,11 @@
 
     python3 scripts/check-skill.py
 """
+import importlib.util
 import json
 import os
 import re
+import shutil
 import sqlite3
 import subprocess
 import sys
@@ -41,10 +43,15 @@ def write(home, path, rows):
     return path
 
 
+def clean(**more):
+    """This computer's environment without what points at real sessions. A value of None takes the name out."""
+    return {k: v for k, v in {**os.environ, "CLAUDE_CONFIG_DIR": "", "CODEX_HOME": "", **more}.items() if v is not None}
+
+
 def collect(home, tz="UTC", computer="UTC"):
     """computer: its own zone, as "ICT-7" for seven hours ahead, which Windows understands too."""
     run = subprocess.run([sys.executable, "-B", HERE + "/collect.py", "--year", "2026", "--tz", tz, "--home", home, "--jobs", "2"],
-                         capture_output=True, encoding="utf-8", env={**os.environ, "CLAUDE_CONFIG_DIR": "", "CODEX_HOME": "", "TZ": computer})
+                         capture_output=True, encoding="utf-8", env=clean(TZ=computer))
     if run.returncode:
         raise SystemExit("collect.py failed:\n" + run.stderr[-2000:])
     with open(home + "/ai-wrap/2026/wrap.json", encoding="utf-8") as handle:
@@ -213,6 +220,39 @@ def test_projects(home):
     check("time between two projects belongs to neither", (hands["team-a/api"], hands["team-b/api"], w["totals"]["switching_hours"]), (0, 0.1, round(14 / 60, 4)))
 
 
+def test_paths():
+    """The same questions a Windows computer asks, answered on any system."""
+    spec = importlib.util.spec_from_file_location("collect", HERE + "/collect.py")
+    code = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(code)
+    for path, want in (("c:\\a\\b", "C:/a/b"), ("\\\\?\\C:\\a", "C:/a"), ("\\\\?\\UNC\\pc\\share\\a", "//pc/share/a"), ("\\\\pc\\share\\a", "//pc/share/a"), ("/a\\b", "/a\\b"), ("", "")):
+        check(f"one spelling for {path}", code.tidy(path), want)
+    for path, want in (("C:/me/a b", "file:///C:/me/a%20b"), ("//pc/share/me", "file:////pc/share/me"), ("/home/me/50%?", "file:///home/me/50%25%3F")):
+        check(f"an address sqlite opens for {path}", code.address(path), want)
+    windows, mac = code.Projects("C:\\Users\\Me", {}), code.Projects("/Users/me", {})
+    for cwd, want in (("c:\\users\\me\\code\\Shop", "Shop"), ("C:\\Users\\Me", code.OUTSIDE), ("/c/Users/Me/code/shop", "Shop"), ("/d/work/game", "game"), ("/c/work/tool", "tool"),
+                      ("C:\\Users\\Me\\onedrive-sync\\api", "onedrive-sync"), ("C:\\Users\\Me\\OneDrive\\notes", "notes"), ("C:\\Windows\\Temp\\x", code.SCRATCH)):
+        check(f"on Windows, {cwd} is", windows.name(cwd)[0], want)
+    for cwd, want in (("/Users/me/source/foo", "source"), ("/Users/me/onedrive-sync/api", "onedrive-sync"), ("/Users/me/tmp/x", "tmp"), ("/var/log/x", code.SCRATCH),
+                      ("/tmpfiles/x", code.SCRATCH), ("/var/www/site", "site"), ("/srv/site2", "site2"), ("/d/work/game", "d")):
+        check(f"elsewhere, {cwd} is", mac.name(cwd)[0], want)
+    for command, want in (("\\ls -l", []), ("grep foo\\|\\bbar x", ["grep"]), ("C:\\x\\rg.exe a; ..\\go.cmd", ["rg", "go"])):
+        check(f"programs in {command}", code.programs(command), want)
+
+
+def test_windows(home):
+    """What only a real Windows can show."""
+    write(home, ".claude/projects/-w/s1.jsonl", [said(at("07-01", "12:00:00"), "at noon")])
+    hour = lambda w: [h for day in w["heat"] for h, n in enumerate(day) if n]
+    check("a time zone from Git Bash does not move the clock", hour(collect(home, "", "Asia/Bangkok")), hour(collect(home, "", None)))
+    deep = "\\\\?\\" + os.path.normpath(f"{home}/.claude/projects/{'x' * 150}/s2/subagents")
+    os.makedirs(deep)
+    with open(f"{deep}\\agent-{'y' * 100}.jsonl", "w", encoding="utf-8") as handle:
+        handle.write(json.dumps(reply(at("07-01", "12:01:00"), "m1", 5)) + "\n")
+    check("a file with a very long path counts", collect(home)["totals"]["claude"], 5)
+    shutil.rmtree("\\\\?\\" + os.path.normpath(home + "/.claude"))
+
+
 def test_systems(home, others):
     """Paths as Windows, WSL and Linux write them, in a home that can be on any system."""
     me = "C:\\Users\\me\\"
@@ -227,7 +267,12 @@ def test_systems(home, others):
         {"type": "tool_use", "id": "a", "name": "PowerShell", "input": {"command": "C:\\tools\\RG.exe TODO; .\\build.cmd"}}, bash("git status", "b"),
         {"type": "tool_use", "id": "c", "name": "Write", "input": {"file_path": me + "source\\repos\\shop\\v1.2\\Makefile"}}])])
     write(home, "ai-wrap/2026/aliases.json", "\ufeff" + json.dumps({"tool": "เครื่องมือ"}, ensure_ascii=False))      # as Notepad saves it
+    write(home, ".codex/history.jsonl", [{"ts": epoch(at("01-02", "10:00:00")), "session_id": "old", "text": "สวัสดีตอนเช้า"}])
+    places.append(("", "ไม่ทราบโปรเจกต์"))
     w = collect(home)
+    check("Thai in the history log arrives whole", w["records"]["first_prompt"]["text"], "สวัสดีตอนเช้า")
+    run = subprocess.run([sys.executable, "-B", HERE + "/collect.py", "--year", "2026", "--home", home, "--tz", "Nope/Nowhere"], capture_output=True, encoding="utf-8", env=clean())
+    check("an unknown --tz says what to do", ("tzdata" in run.stderr, "Traceback" in run.stderr, run.returncode), (True, False, 1))
     want = {"เครื่องมือ" if name == "tool" else name for _, name in places}
     check("projects in folders of every system", {p["name"] for p in w["projects"]}, want)
     check("programs without their folder and ending", sorted(p[0] for p in w["crew"]["programs"]), ["RG", "build", "git"])
@@ -423,6 +468,21 @@ def test_messages(home):
     check("an old digest still counts, and gets nothing from history", (w["totals"]["prompts"], w["coverage"]["kept_after_deletion"]), (8, 1))
 
 
+def test_spelling(home):
+    """An earlier version kept Windows files under their own spelling. They are the same files, not deleted ones."""
+    path = write(home, ".claude/projects/-w/s1.jsonl", [said(at("08-01", "10:00:00"), "go"), reply(at("08-01", "10:03:00"), "m1", 5, blocks=[bash("git commit -m x")])])
+    before = collect(home)
+    db = sqlite3.connect(home + "/ai-wrap/2026/.cache.sqlite")
+    body = db.execute("select body from digest").fetchone()[0]
+    db.execute("delete from digest")
+    db.executemany("insert into digest values (?,?,?)", [("C:\\u\\.claude\\projects\\-w\\s7.jsonl", "15:2026:UTC:1:1", body), ("C:/u/.claude/projects/-w/s7.jsonl", "16:2026:UTC:1:1", body)])
+    db.commit()
+    db.close()
+    os.remove(path)
+    after = collect(home)
+    check("one file in two spellings is one session", (after["totals"]["agent_hours"], after["crew"]["counts"]["commits"], after["coverage"]["kept_after_deletion"]), (before["totals"]["agent_hours"], 1, 1))
+
+
 def test_silent(home):
     """A year in which agents worked and the owner wrote nothing."""
     write(home, ".claude/projects/-w/s1.jsonl", [reply(at("08-01", "10:00:00"), "m1", 5), reply(at("08-01", "10:04:00"), "m2", 5)])
@@ -494,13 +554,16 @@ def test_files():
 
 with tempfile.TemporaryDirectory() as box:
     homes = {}
-    for name in ("claude", "codex", "projects", "systems", *ORCA, "damage", "zone", "fork", "lonely", "chain", "orca", "short", "apart", "turns", "bare", "days", "messages", "silent", "page"):
+    for name in ("claude", "codex", "projects", "systems", *ORCA, "spelling", "only-windows", "damage", "zone", "fork", "lonely", "chain", "orca", "short", "apart", "turns", "bare", "days", "messages", "silent", "page"):
         homes[name] = os.path.realpath(box) + "/" + name
         os.makedirs(homes[name])
     test_claude(homes["claude"])
     test_codex(homes["codex"])
     test_projects(homes["projects"])
     test_systems(homes["systems"], {place: homes[name] for name, place in ORCA.items()})
+    test_spelling(homes["spelling"])
+    if os.name == "nt":
+        test_windows(homes["only-windows"])
     test_damage(homes["damage"])
     test_zone(homes["zone"])
     test_fork(homes["fork"], homes["lonely"], homes["chain"])
@@ -510,6 +573,7 @@ with tempfile.TemporaryDirectory() as box:
     test_messages(homes["messages"])
     test_silent(homes["silent"])
     test_page(homes["page"], {"Claude": homes["claude"], "Codex": homes["codex"]})
+test_paths()
 test_files()
 for line in failures:
     print("FAIL", line)

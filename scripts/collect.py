@@ -545,8 +545,13 @@ def work(job):
 
 # ---------------------------------------------------------------- sources
 
+def address(path):
+    """The file as an address for sqlite."""
+    return pathlib.Path(path).absolute().as_uri()
+
+
 def open_ro(path):
-    return sqlite3.connect(pathlib.Path(path).as_uri() + "?mode=ro", uri=True)
+    return sqlite3.connect(address(path) + "?mode=ro", uri=True)
 
 
 # Where Orca keeps its data: macOS, Windows, Linux, and Linux inside Windows (WSL)
