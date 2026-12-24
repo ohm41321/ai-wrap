@@ -7,12 +7,14 @@
 <title>AI Wrap __YEAR__</title>
 <style>
 @font-face{font-family:Chonburi;src:url(data:font/woff2;base64,__FONT__) format("woff2");font-display:block}
+/* only for a system without a Thai typeface, as many Linuxes are */
+@font-face{font-family:"Page Thai";src:url(data:font/woff2;base64,__TEXTFONT__) format("woff2");font-weight:500 700;font-display:block}
 :root{
   color-scheme:light;
   --ground:#f4f6fb;--paper:#fff;--ink:#15183a;--soft:#545a7c;--line:#d3d9ea;
   --claude:#e5680a;--codex:#2f45b8;--you:#c2186b;--both:#8d95b8;
   --display:Chonburi,"Noto Serif Thai",serif;
-  --text:"Sukhumvit Set","IBM Plex Sans Thai","Noto Sans Thai","Leelawadee UI",system-ui,sans-serif;
+  --text:"Sukhumvit Set","IBM Plex Sans Thai","Noto Sans Thai","Leelawadee UI","Page Thai",system-ui,sans-serif;
 }
 *{box-sizing:border-box}
 html{scroll-behavior:smooth}
@@ -373,12 +375,12 @@ function card(s=DONE){
   const L=70,top=640,w=940,h=1190;x.shadowColor='rgba(21,24,58,.35)';x.shadowBlur=50;x.shadowOffsetY=20;x.fillStyle='#fff';x.fillRect(L,top,w,h);x.shadowColor='transparent';
   x.strokeStyle='#15183a';x.lineWidth=4;x.setLineDash([16,12]);x.strokeRect(L+26,top+26,w-52,h-52);x.setLineDash([]);
   x.fillStyle='#15183a';x.textBaseline='alphabetic';x.font='92px Chonburi';x.fillText('AI Wrap '+W.meta.year,L+72,top+158);
-  x.font='500 38px "Sukhumvit Set","Noto Sans Thai",sans-serif';x.fillStyle='#545a7c';x.fillText('ปีนี้ฉันคือ',L+72,top+240);
+  const text=getComputedStyle(document.body).fontFamily;x.font='500 38px '+text;x.fillStyle='#545a7c';x.fillText('ปีนี้ฉันคือ',L+72,top+240);
   x.fillStyle='#c2186b';x.font='70px Chonburi';let y=top+335;lines(x,plain(hide?W.story.card:W.story.persona),w-144).slice(0,2).forEach(s=>{x.fillText(s,L+72,y);y+=96});
   const facts=[['คุยกับ AI',dur(t.hands_hours)],['ข้อความที่พิมพ์',int(t.prompts)],['token',big(t.tokens)],['AI ทำงานพร้อมกันสูงสุด',R.crowd.agents+' ตัว'],W.x.measured_top&&!hide?['โปรเจกต์แห่งปี',W.x.top.name]:['โปรเจกต์ที่ทำ',int(t.projects)],['ใช้ติดกันนานสุด',R.streak.days+' วัน']].filter((_,i)=>[t.hands_hours,t.prompts,t.tokens,R.crowd.agents,1,R.streak.days][i]);
   y=Math.max(y+10,top+470);const step=Math.min(130,(top+h-60-y)/facts.length);
-  facts.forEach(([a,b])=>{x.fillStyle='#d3d9ea';x.fillRect(L+72,y,w-144,2);x.fillStyle='#545a7c';x.font='500 36px "Sukhumvit Set","Noto Sans Thai",sans-serif';x.fillText(a,L+72,y+step*.63);const left=x.measureText(a).width;x.fillStyle='#15183a';let z=50;do{x.font=`${z}px Chonburi`;z-=2}while(x.measureText(b).width>w-184-left&&z>22);x.textAlign='right';x.fillText(b,L+w-72,y+step*.65);x.textAlign='left';y+=step});x.restore()}
-document.fonts.load('70px Chonburi','กA1').then(()=>card(),()=>card());$('hide').onchange=()=>card();
+  facts.forEach(([a,b])=>{x.fillStyle='#d3d9ea';x.fillRect(L+72,y,w-144,2);x.fillStyle='#545a7c';x.font='500 36px '+text;x.fillText(a,L+72,y+step*.63);const left=x.measureText(a).width;x.fillStyle='#15183a';let z=50;do{x.font=`${z}px Chonburi`;z-=2}while(x.measureText(b).width>w-184-left&&z>22);x.textAlign='right';x.fillText(b,L+w-72,y+step*.65);x.textAlign='left';y+=step});x.restore()}
+Promise.all(['70px Chonburi','500 36px "Page Thai"'].map(f=>document.fonts.load(f,'กA1'))).then(()=>card(),()=>card());$('hide').onchange=()=>card();
 let stopCard=()=>{};
 /* toBlob waits for an idle browser and could take seconds, toDataURL answers at once */
 $('save').onclick=()=>{stopCard();card();el('a',{href:$('card').toDataURL('image/png'),download:`ai-wrap-${W.meta.year}.png`}).click()};

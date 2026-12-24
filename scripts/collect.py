@@ -13,14 +13,15 @@ import hashlib
 import json
 import multiprocessing
 import os
+import pathlib
 import re
 import sqlite3
 import subprocess
 import sys
 import time
-from zoneinfo import ZoneInfo
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
-SCHEMA = 15
+SCHEMA = 16
 GAP = 300          # an agent is "working" while its records are at most this many seconds apart
 HANDS_GAP = 900    # the owner is "at it" while their prompts are at most this many seconds apart
 TEXT_KEEP = 400    # characters of a prompt kept in the private cache
@@ -38,6 +39,16 @@ def epoch(value):
 BROKEN = (AttributeError, IndexError, KeyError, OverflowError, TypeError, ValueError)
 
 
+def tidy(path):
+    """A path as this script compares them: with forward slashes, also one that Windows wrote."""
+    if not re.match(r"[A-Za-z]:[\\/]|\\\\", path or ""):
+        return path or ""
+    path = path.replace("\\", "/")
+    if path.startswith(("//?/", "//./")):       # the long form: //?/C:/x and //?/UNC/server/share
+        path = re.sub(r"^UNC/", "//", path[4:])
+    return path[:1].upper() + path[1:]
+
+
 def dumps(value, **options):
     """JSON text that can always be written: half an emoji (a lone surrogate) becomes '?'."""
     return json.dumps(value, ensure_ascii=False, **options).encode("utf-8", "replace").decode()
@@ -53,9 +64,20 @@ def log_day(t):
     return quarter(int(t // 900))
 
 
+def zone_of(name):
+    """None is this computer's own zone, which needs no time zone data. Windows has none, and some small Linuxes."""
+    if name.upper() == "UTC":
+        return dt.timezone.utc
+    try:
+        return ZoneInfo(name) if name else None
+    except (ZoneInfoNotFoundError, OSError, ValueError):
+        raise SystemExit(f"--tz {name}: no such time zone here. If the name is right, get the data with: "
+                         f"{os.path.basename(sys.executable)} -m pip install tzdata")
+
+
 def bounds(year, zone):
     """The first second of a year and of the next one."""
-    tz = ZoneInfo(zone) if zone else None
+    tz = zone_of(zone)
     return [dt.datetime(y, 1, 1, tzinfo=tz).timestamp() for y in (year, year + 1)]
 
 
@@ -173,7 +195,7 @@ def programs(command):
         for word in part.split():
             if re.match(r"^[A-Za-z_]\w*=", word) or word in NOISE:
                 continue
-            name = word.rsplit("/", 1)[-1]
+            name = re.sub(r"\.(?:exe|cmd|bat)$", "", re.split(r"[/\\]", word)[-1], flags=re.I)
             if re.match(r"^[A-Za-z][\w.+-]{0,30}$", name) and name != "Q":
                 found.append(name)
             break
@@ -215,6 +237,7 @@ class Reader:
         self.into, self.times, self.stretches, self.files, self.queued, self.cwds = into, [], [], set(), [], Counter()
 
     def file(self, path):
+        path = tidy(path)
         self.into["exts"][os.path.splitext(path)[1].lower() or "(none)"] += 1
         self.files.add(hashlib.sha1(path.encode("utf-8", "replace")).hexdigest()[:12])
 
@@ -346,7 +369,7 @@ def read_claude(path, lo, hi):
                     r.into["tools"]["MCP"] += 1
                     continue
                 r.into["tools"][name] += 1
-                if name == "Bash":
+                if name in ("Bash", "PowerShell"):
                     count_command(r.into, str(arg.get("command") or ""))
                 elif name in ("Edit", "Write", "NotebookEdit", "MultiEdit"):
                     r.file(str(arg.get("file_path") or arg.get("notebook_path") or ""))
@@ -523,13 +546,17 @@ def work(job):
 # ---------------------------------------------------------------- sources
 
 def open_ro(path):
-    return sqlite3.connect("file:" + path.replace("%", "%25").replace(" ", "%20").replace("?", "%3f") + "?mode=ro", uri=True)
+    return sqlite3.connect(pathlib.Path(path).as_uri() + "?mode=ro", uri=True)
+
+
+# Where Orca keeps its data: macOS, Windows, Linux, and Linux inside Windows (WSL)
+ORCA = ("Library/Application Support/orca", "AppData/Roaming/orca", ".config/orca", ".local/share/orca")
 
 
 def real_unique(paths):
     out = []
     for p in paths:
-        r = os.path.realpath(os.path.expanduser(p))
+        r = tidy(os.path.realpath(os.path.expanduser(p)))
         if os.path.isdir(r) and r not in out:
             out.append(r)
     return out
@@ -537,9 +564,9 @@ def real_unique(paths):
 
 def find_homes(home):
     claude = [os.environ.get("CLAUDE_CONFIG_DIR") or "", home + "/.claude", home + "/.config/claude"]
-    claude += glob.glob(home + "/Library/Application Support/orca/claude-profiles/*/home")
+    claude += [p for place in ORCA for p in glob.glob(glob.escape(f"{home}/{place}") + "/claude-profiles/*/home")]
     codex = [os.environ.get("CODEX_HOME") or "", home + "/.codex"]
-    codex += glob.glob(home + "/Library/Application Support/orca/codex-runtime-home/home")
+    codex += [f"{home}/{place}/codex-runtime-home/home" for place in ORCA]
     return [p for p in claude if p], [p for p in codex if p]
 
 
@@ -547,9 +574,9 @@ def session_files(home):
     claude, codex = find_homes(home)
     jobs = []
     for root in real_unique(p + "/projects" for p in claude):
-        jobs += [("claude", f) for f in glob.glob(glob.escape(root) + "/**/*.jsonl", recursive=True)]
+        jobs += [("claude", tidy(f)) for f in glob.glob(glob.escape(root) + "/**/*.jsonl", recursive=True)]
     for root in real_unique([p + "/" + s for p in codex for s in ("sessions", "archived_sessions")]):
-        jobs += [("codex", f) for f in glob.glob(glob.escape(root) + "/**/*.jsonl", recursive=True)]
+        jobs += [("codex", tidy(f)) for f in glob.glob(glob.escape(root) + "/**/*.jsonl", recursive=True)]
     return jobs
 
 
@@ -564,7 +591,7 @@ def read_history(home, lo, hi):
         if real in seen or not os.path.isfile(real):
             continue
         seen.add(real)
-        with open(real, errors="replace") as handle:
+        with open(real, encoding="utf-8", errors="replace") as handle:
             for line in handle:
                 try:
                     o = json.loads(line)
@@ -585,8 +612,8 @@ def read_history(home, lo, hi):
 
 def read_orca(home, lo, hi):
     """Orca keeps its own journal of the chats it hosts, including chats whose transcript is gone."""
-    path = home + "/Library/Application Support/orca/agent-session-domain.db"
-    if not os.path.isfile(path):
+    path = next((p for p in (f"{home}/{place}/agent-session-domain.db" for place in ORCA) if os.path.isfile(p)), None)
+    if not path:
         return {}
     out = {}
     try:
@@ -596,10 +623,10 @@ def read_orca(home, lo, hi):
                 o = json.loads(record)
                 native = {str((link.get("handle") or {}).get(k)) for link in o.get("providerHandleChain") or []
                           for k in ("sessionId", "threadId", "nativeId") if (link.get("handle") or {}).get(k)}
-                place = str((o.get("location") or {}).get("workspaceId") or "").split("::")[-1]
+                place = tidy(str((o.get("location") or {}).get("workspaceId") or "").split("::")[-1])
             except BROKEN:
                 continue
-            out[sid] = {"tool": o.get("provider") or "?", "native": native, "cwd": place if place.startswith("/") else "",
+            out[sid] = {"tool": o.get("provider") or "?", "native": native, "cwd": place if re.match(r"/|[A-Z]:/", place) else "",
                         "times": [], "prompts": []}
         query = ("select session_id, kind, message_role, prompt, payload_json from journal_items "
                  "where kind in ('message','tool-call','diff')")
@@ -628,7 +655,7 @@ def read_orca(home, lo, hi):
 # ---------------------------------------------------------------- project names
 
 CONTAINERS = {"code", "projects", "personal", "desktop", "documents", "downloads", "videos", "music", "src", "dev", "repos",
-              "github", "work", "workspace", "workspaces", "orca", "movies", "pictures", "git", "sites", "developer"}
+              "github", "work", "workspace", "workspaces", "orca", "movies", "pictures", "git", "sites", "developer", "source"}
 OUTSIDE = "นอกโปรเจกต์"      # home, Desktop, Downloads
 UNKNOWN = "ไม่ทราบโปรเจกต์"   # the transcript is gone and the log kept no folder
 SCRATCH, LOOSE = "งานชั่วคราว (temp)", "แชต Codex ทั่วไป"
@@ -639,7 +666,7 @@ class Projects:
     """Folder -> project. A repository's name wins, then the first folder below the usual containers."""
 
     def __init__(self, home, aliases):
-        self.home = home.rstrip("/")
+        self.home = tidy(home).rstrip("/")
         self.aliases = {k.lower(): v for k, v in aliases.items()}
         self.repos, self.memo, self.shown, self.owners = {}, {}, {}, collections.defaultdict(set)
 
@@ -664,12 +691,16 @@ class Projects:
         owner, name = self.owner_and_name(url)
         return f"{owner}/{name}" if len(self.owners[name.lower()]) > 1 else name
 
-    MOUNT = re.compile(r"^(?:/Volumes/[^/]+|/mnt/[^/]+|(?:/run)?/media/[^/]+/[^/]+)?(?:/(?:Users|home)/[^/]+)?(?=/|$)")
+    # What comes before the folders a person made: a disk (also D:, a share, Git Bash's /c), then somebody's home
+    MOUNT = re.compile(r"^(?:/Volumes/[^/]+|/mnt/[^/]+|(?:/run)?/media/[^/]+/[^/]+|//[^/]+/[^/]+|[A-Z]:|/[a-z](?=/Users/)|/var/www|/srv)?"
+                       r"(?:/(?i:Users|home)/[^/]+)?(?=/|$)")
+    TEMP = re.compile(r"/(?:private|tmp|var/(?:folders|tmp)|dev/shm)(?:/|$)")
+    WINDOWS_TEMP = re.compile(r"/(?:AppData/Local|Windows)/Temp(?:/|$)", re.I)       # the first one is inside the home
 
     @staticmethod
     def root(cwd):
         """The folder a Claude worktree belongs to."""
-        return re.sub(r"/\.claude/worktrees/.*$", "", cwd or "")
+        return re.sub(r"/\.claude/worktrees/.*$", "", tidy(cwd))
 
     def remote(self, cwd):
         if cwd in self.repos:
@@ -677,8 +708,8 @@ class Projects:
         url = ""
         if os.path.isdir(cwd):
             try:
-                url = subprocess.run(["git", "-C", cwd, "remote", "get-url", "origin"], capture_output=True, text=True,
-                                     timeout=5).stdout.strip()
+                url = subprocess.run(["git", "-C", cwd, "remote", "get-url", "origin"], capture_output=True,
+                                     encoding="utf-8", errors="replace", timeout=5).stdout.strip()
             except (OSError, subprocess.SubprocessError):
                 pass
         self.repos[cwd] = url
@@ -699,12 +730,15 @@ class Projects:
         cwd = self.root(cwd)
         if not cwd:
             return OUTSIDE, ""
-        inside_home = cwd.startswith(self.home + "/")
-        if (not inside_home and cwd.startswith(("/private/", "/tmp", "/var/"))) or "/orca/chat-scratch/" in cwd:
+        a, b = (cwd.lower(), self.home.lower()) if cwd[1:2] == ":" else (cwd, self.home)       # Windows ignores case
+        inside_home = a == b or a.startswith(b + "/")
+        inside = cwd[len(self.home):] if inside_home else self.MOUNT.sub("", cwd)
+        if (not inside_home and self.TEMP.match(cwd)) or self.WINDOWS_TEMP.match(inside) or "/orca/chat-scratch/" in cwd:
             url = self.remote(cwd)
             return (self.repo_name(url) if url else SCRATCH), ""
-        inside = cwd[len(self.home):].strip("/") if inside_home or cwd == self.home else self.MOUNT.sub("", cwd).strip("/")
         parts = [p for p in inside.split("/") if p]
+        if parts and parts[0].lower().startswith("onedrive"):       # where Windows can keep Documents and Desktop
+            parts.pop(0)
         space = ""
         if parts[:2] == ["orca", "workspaces"] and len(parts) > 2:
             space = parts[3] if len(parts) > 3 else ""
@@ -729,7 +763,7 @@ class Projects:
 def stats_cache(home):
     for root in real_unique(find_homes(home)[0]):
         try:
-            with open(root + "/stats-cache.json") as handle:
+            with open(root + "/stats-cache.json", encoding="utf-8") as handle:
                 log = json.load(handle)
             daily = [(dt.date.fromisoformat(r["date"]).isoformat(), {str(k): int(v) for k, v in r["tokensByModel"].items()}) for r in log["dailyModelTokens"]]
             return {"daily": daily, "split": {k: dict(v) for k, v in (log.get("modelUsage") or {}).items()}}
@@ -760,7 +794,7 @@ def normal(text):
 
 
 def build(year, home, zone, digests, history, orca, cache, aliases, others=None):
-    tz = ZoneInfo(zone) if zone else None
+    tz = zone_of(zone)
 
     def local(t):
         return dt.datetime.fromtimestamp(t, tz)
@@ -1183,15 +1217,17 @@ def main():
     parser.add_argument("--tz", default="", help="IANA time zone, default this computer's")
     parser.add_argument("--jobs", type=int, default=max(1, (os.cpu_count() or 2) - 2))
     args = parser.parse_args()
-    home = os.path.abspath(args.home)
-    out = os.path.abspath(args.out or f"{home}/ai-wrap/{args.year}")
+    for stream in (sys.stdout, sys.stderr):
+        stream.reconfigure(encoding="utf-8", errors="replace")      # a pipe on Windows takes no Thai otherwise
+    home = tidy(os.path.abspath(args.home))
+    out = tidy(os.path.abspath(args.out or f"{home}/ai-wrap/{args.year}"))
     os.makedirs(out, exist_ok=True)
     os.chmod(out, 0o700)
     lo, hi = bounds(args.year, args.tz)
 
     aliases = {}
     if os.path.isfile(out + "/aliases.json"):
-        with open(out + "/aliases.json") as handle:
+        with open(out + "/aliases.json", encoding="utf-8-sig") as handle:       # Notepad may put a mark in front
             aliases = json.load(handle)
 
     started = time.time()
@@ -1200,11 +1236,14 @@ def main():
     os.chmod(store, 0o600)
     db.execute("create table if not exists digest (path text primary key, stamp text, body text)")
     kept = dict((p, (s, b)) for p, s, b in db.execute("select path, stamp, body from digest"))
-    done, jobs, stamps = {}, [], {}
+    done, jobs, stamps, failed = {}, [], {}, []
     for tool, path in session_files(home):
         try:
             info = os.stat(path)
-        except OSError:
+        except FileNotFoundError:
+            continue
+        except OSError as error:
+            failed.append((path, str(error)))
             continue
         stamps[path] = f"{SCHEMA}:{args.year}:{args.tz}:{info.st_size}:{info.st_mtime_ns}"
         if kept.get(path, ("",))[0] == stamps[path]:
@@ -1213,9 +1252,8 @@ def main():
             jobs.append((info.st_size, (tool, path, lo, hi)))
     jobs.sort(reverse=True, key=lambda j: j[0])
     print(f"{len(done)} sessions cached, reading {len(jobs)} ({sum(j[0] for j in jobs) / 1e9:.1f} GB)", file=sys.stderr)
-    failed = []
     if jobs:
-        with multiprocessing.Pool(min(args.jobs, len(jobs))) as pool:
+        with multiprocessing.Pool(min(args.jobs, len(jobs), 60)) as pool:       # Windows cannot wait for more than 63
             for path, digest in pool.imap_unordered(work, [j[1] for j in jobs]):
                 if "error" in digest:
                     failed.append((path, digest["error"]))
@@ -1248,7 +1286,7 @@ def main():
     wrap["coverage"]["kept_after_deletion"] = len(gone)
     wrap["coverage"]["unreadable"] = len(failed)
     target = out + "/wrap.json"
-    with open(target + ".tmp", "w") as handle:
+    with open(target + ".tmp", "w", encoding="utf-8", newline="\n") as handle:
         handle.write(dumps(wrap, indent=1))
     os.replace(target + ".tmp", target)
     os.chmod(target, 0o600)

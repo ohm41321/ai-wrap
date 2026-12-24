@@ -10,11 +10,19 @@ import sqlite3
 import subprocess
 import sys
 import tempfile
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 SKILL = os.path.dirname(HERE)
 sys.dont_write_bytecode = True
 failures, passed = [], 0
+try:
+    FAR = ("Asia/Bangkok", "America/New_York")
+    ZoneInfo(FAR[0])
+except ZoneInfoNotFoundError:
+    FAR = ()            # Windows without the tzdata package
+for stream in (sys.stdout, sys.stderr):
+    stream.reconfigure(encoding="utf-8", errors="replace")
 
 
 def check(name, got, want):
@@ -28,22 +36,23 @@ def check(name, got, want):
 def write(home, path, rows):
     path = os.path.join(home, path)
     os.makedirs(os.path.dirname(path), exist_ok=True)
-    with open(path, "w") as handle:
+    with open(path, "w", encoding="utf-8", newline="\n") as handle:
         handle.write(rows if isinstance(rows, str) else "".join(json.dumps(r, ensure_ascii=False) + "\n" for r in rows))
     return path
 
 
 def collect(home, tz="UTC", computer="UTC"):
+    """computer: its own zone, as "ICT-7" for seven hours ahead, which Windows understands too."""
     run = subprocess.run([sys.executable, "-B", HERE + "/collect.py", "--year", "2026", "--tz", tz, "--home", home, "--jobs", "2"],
-                         capture_output=True, text=True, env={**os.environ, "CLAUDE_CONFIG_DIR": "", "CODEX_HOME": "", "TZ": computer})
+                         capture_output=True, encoding="utf-8", env={**os.environ, "CLAUDE_CONFIG_DIR": "", "CODEX_HOME": "", "TZ": computer})
     if run.returncode:
         raise SystemExit("collect.py failed:\n" + run.stderr[-2000:])
-    with open(home + "/ai-wrap/2026/wrap.json") as handle:
+    with open(home + "/ai-wrap/2026/wrap.json", encoding="utf-8") as handle:
         return json.load(handle)
 
 
 def render(home, *flags):
-    return subprocess.run([sys.executable, "-B", HERE + "/render.py", home + "/ai-wrap/2026", *flags], capture_output=True, text=True)
+    return subprocess.run([sys.executable, "-B", HERE + "/render.py", home + "/ai-wrap/2026", *flags], capture_output=True, encoding="utf-8")
 
 
 def at(day, clock):
@@ -185,7 +194,8 @@ def test_codex(home):
     os.remove(home + "/.codex/archived_sessions/rollout-a.jsonl")
     w = collect(home)
     check("a deleted session is remembered", (w["totals"]["codex"], w["coverage"]["kept_after_deletion"]), (270, 1))
-    check("also after another --tz", collect(home, "Asia/Bangkok")["totals"]["codex"], 180 + 7 + 23 + 1060)     # New Year comes earlier there
+    for zone in FAR[:1]:
+        check("also after another --tz", collect(home, zone)["totals"]["codex"], 180 + 7 + 23 + 1060)     # New Year comes earlier there
     w = collect(home)
     return w
 
@@ -201,6 +211,31 @@ def test_projects(home):
     hands = {p["name"]: p["hands"] for p in w["projects"]}
     check("projects by owner, scratch clones and Codex worktrees", sorted(hands), ["demo", "solo", "team-a/api", "team-b/api"])
     check("time between two projects belongs to neither", (hands["team-a/api"], hands["team-b/api"], w["totals"]["switching_hours"]), (0, 0.1, round(14 / 60, 4)))
+
+
+def test_systems(home, others):
+    """Paths as Windows, WSL and Linux write them, in a home that can be on any system."""
+    me = "C:\\Users\\me\\"
+    places = [(me + "source\\repos\\shop", "shop"), ("c:\\users\\me\\Source\\Repos\\shop\\api", "shop"), ("\\\\?\\D:\\work\\game", "game"),
+              (me + "OneDrive - Team\\Documents\\notes", "notes"), ("\\\\wsl.localhost\\Ubuntu\\home\\me\\code\\tool", "tool"),
+              ("/c/Users/me/code/shell", "shell"), ("/mnt/c/Users/me/code/linux", "linux"), ("/home/me/projects/server", "server"), ("/var/www/site", "site"),
+              (me + "code\\web\\.claude\\worktrees\\calm-fox", "web"), (me + "AppData\\Local\\Temp\\x1", "งานชั่วคราว (temp)"), ("/tmp/x2", "งานชั่วคราว (temp)"),
+              (me + "AppData\\Roaming\\orca\\chat-scratch\\x3", "งานชั่วคราว (temp)"), (me[:-1], "นอกโปรเจกต์"), (me + "Desktop", "นอกโปรเจกต์")]
+    for i, (cwd, _) in enumerate(places):
+        write(home, f".claude/projects/p{i}/s{i}.jsonl", [said(at("06-01", f"{i:02}:00:00"), "go", cwd=cwd)])
+    write(home, ".claude/projects/p0/t.jsonl", [said(at("06-02", "10:00:00"), "run it", cwd=places[0][0]), reply(at("06-02", "10:01:00"), "m1", 5, cwd=places[0][0], blocks=[
+        {"type": "tool_use", "id": "a", "name": "PowerShell", "input": {"command": "C:\\tools\\RG.exe TODO; .\\build.cmd"}}, bash("git status", "b"),
+        {"type": "tool_use", "id": "c", "name": "Write", "input": {"file_path": me + "source\\repos\\shop\\v1.2\\Makefile"}}])])
+    write(home, "ai-wrap/2026/aliases.json", "\ufeff" + json.dumps({"tool": "เครื่องมือ"}, ensure_ascii=False))      # as Notepad saves it
+    w = collect(home)
+    want = {"เครื่องมือ" if name == "tool" else name for _, name in places}
+    check("projects in folders of every system", {p["name"] for p in w["projects"]}, want)
+    check("programs without their folder and ending", sorted(p[0] for p in w["crew"]["programs"]), ["RG", "build", "git"])
+    for place, box in others.items():
+        write(box, f"{place}/claude-profiles/p1/home/projects/-w/s1.jsonl", [said(at("06-04", "10:00:00"), "hello")])
+        write(box, f"{place}/codex-runtime-home/home/sessions/rollout-a.jsonl", Codex("a").says(at("06-04", "11:00:00"), "hi").rows)
+        orca(box, {"b": ("codex", ["t9"], [(at("06-03", "10:00:00"), "from a deleted chat")])}, place)
+        check(f"Orca's sessions and journal in {place}", collect(box)["totals"]["prompts_by_tool"], {"claude": 1, "codex": 2})
 
 
 def test_damage(home):
@@ -230,31 +265,31 @@ def test_zone(home):
     write(home, ".claude/projects/-w/s1.jsonl", rows)
     log = [{"date": f"2026-{day}", "tokensByModel": {"claude-opus-5": n * million}} for day, n in (("02-25", 2), ("03-02", 4))]     # Thai days
     write(home, ".claude/stats-cache.json", json.dumps({"dailyModelTokens": log}))
-    for zone in ("", "UTC", "America/New_York"):
-        t = collect(home, zone, "Asia/Bangkok")["totals"]
+    for zone in ("", "UTC", *FAR[1:]):
+        t = collect(home, zone, "ICT-7")["totals"]
         check(f"nothing is missing, seen from {zone or 'home'}", (t["claude"], t["estimated"]), (3 * million, 0))
     log.append({"date": "2026-02-01", "tokensByModel": {"claude-opus-5": 6 * million}})        # deleted since
     write(home, ".claude/stats-cache.json", json.dumps({"dailyModelTokens": log}))
-    for zone in ("", "UTC", "America/New_York"):
-        check(f"a deleted day is the same estimate, seen from {zone or 'home'}", collect(home, zone, "Asia/Bangkok")["totals"]["estimated"], 3 * million)
+    for zone in ("", "UTC", *FAR[1:]):
+        check(f"a deleted day is the same estimate, seen from {zone or 'home'}", collect(home, zone, "ICT-7")["totals"]["estimated"], 3 * million)
     write(home, ".claude/projects/-w/s0.jsonl", [reply("2025-12-31T20:00:00Z", "m0", 5_000_000)])        # 1 January there, 2025 in UTC
     log.append({"date": "2026-01-01", "tokensByModel": {"claude-opus-5": 5 * million}})
     write(home, ".claude/stats-cache.json", json.dumps({"dailyModelTokens": log}))
-    check("a day at the edge whose file is here is not called missing", collect(home, "UTC", "Asia/Bangkok")["coverage"]["claude_log_not_counted"], 0)
+    check("a day at the edge whose file is here is not called missing", collect(home, "UTC", "ICT-7")["coverage"]["claude_log_not_counted"], 0)
     os.remove(home + "/.claude/projects/-w/s0.jsonl")
     os.remove(home + "/ai-wrap/2026/.cache.sqlite")
     log.pop()
     log.append({"date": "2026-01-01", "tokensByModel": {"claude-opus-5": 4 * million}})
     write(home, ".claude/stats-cache.json", json.dumps({"dailyModelTokens": log}))
     for zone, want in (("", (5 * million, 0)), ("UTC", (3 * million, 4 * million))):
-        w = collect(home, zone, "Asia/Bangkok")
+        w = collect(home, zone, "ICT-7")
         check(f"a day that starts in another year, seen from {zone or 'home'}", (w["totals"]["estimated"], w["coverage"]["claude_log_not_counted"]), want)
 
 
-def orca(home, sessions):
+def orca(home, sessions, place="Library/Application Support/orca"):
     """Orca's journal: {id: (provider, [native ids], [(time, words or None)])}"""
-    os.makedirs(home + "/Library/Application Support/orca")
-    db = sqlite3.connect(home + "/Library/Application Support/orca/agent-session-domain.db")
+    os.makedirs(f"{home}/{place}", exist_ok=True)
+    db = sqlite3.connect(f"{home}/{place}/agent-session-domain.db")
     db.execute("create table agent_session_records (session_id, record_json)")
     db.execute("create table journal_items (session_id, kind, message_role, prompt, payload_json)")
     for sid, (tool, native, items) in sessions.items():
@@ -265,6 +300,9 @@ def orca(home, sessions):
             db.execute("insert into journal_items values (?,?,?,?,?)", (sid, "message" if words else "tool-call", "user" if words else "", words and 1, json.dumps(body)))
     db.commit()
     db.close()
+
+
+ORCA = {"mac": "Library/Application Support/orca", "windows": "AppData/Roaming/orca", "linux": ".config/orca", "wsl": ".local/share/orca"}
 
 
 def test_orca(home):
@@ -396,7 +434,7 @@ def test_silent(home):
 
 
 def page_data(home, name="index.html"):
-    with open(home + "/ai-wrap/2026/" + name) as handle:
+    with open(home + "/ai-wrap/2026/" + name, encoding="utf-8") as handle:
         return json.loads(re.search(r'id="data">(.*?)</script>', handle.read(), re.S).group(1))
 
 
@@ -421,10 +459,11 @@ def test_page(home, single):
     check("both pages render", (render(home).returncode, render(home, "--share").returncode), (0, 0))
     check("time between the tools is told", re.sub("[\x01\x02]", "", page_data(home)["story"]["duo_note"]), "อีก 3 นาทีสลับไปมาระหว่างสองตัว และมี 1 วันที่ใช้ทั้งคู่")
     out = home + "/ai-wrap/2026/"
-    with open(out + "share.html") as handle:
+    with open(out + "share.html", encoding="utf-8") as handle:
         share = handle.read()
     check("nothing private in share.html", (canary in share, home in share, "claude_api_usd\":0" in share), (False, False, True))
-    check("private pages are readable by the owner only", [oct(os.stat(out + f).st_mode & 0o777) for f in ("wrap.json", "index.html", "share.html", ".cache.sqlite")], ["0o600"] * 4)
+    if os.name == "posix":       # Windows keeps a home folder to its owner by itself
+        check("private pages are readable by the owner only", [oct(os.stat(out + f).st_mode & 0o777) for f in ("wrap.json", "index.html", "share.html", ".cache.sqlite")], ["0o600"] * 4)
     for story, good in (({"talk_note": "พิมพ์ไป 99 ครั้ง"}, False), ({"talk_note": "{totals.nope|int}"}, False), ({"wrong_key": "x"}, False),
                         ({"talk_note": "ปี 2026 พิมพ์ไป {totals.prompts|int} ข้อความ"}, True)):
         write(home, "ai-wrap/2026/story.json", json.dumps(story, ensure_ascii=False))
@@ -437,7 +476,7 @@ def test_page(home, single):
         write(home, "ai-wrap/2026/story.json", json.dumps({"card": card}, ensure_ascii=False))
         run = render(home)
         check(f"a line written for the picture, {card}", (run.returncode == 0, canary in page_data(home)["story"]["card"]), (good, False))
-    with open(out + "index.html") as handle:
+    with open(out + "index.html", encoding="utf-8") as handle:
         page = handle.read()
     write(home, "ai-wrap/2026/wrap.json", json.dumps({**json.loads(wrap), "schema": 14}))
     check("numbers from an older collect.py are refused", "run it again" in render(home).stderr, True)
@@ -445,7 +484,7 @@ def test_page(home, single):
 
 
 def test_files():
-    with open(SKILL + "/SKILL.md") as handle:
+    with open(SKILL + "/SKILL.md", encoding="utf-8") as handle:
         text = handle.read()
     head = re.match(r"---\nname: (\S+)\ndescription: (.+)\n---\n", text)
     check("SKILL.md front matter", (bool(head), head and head.group(1), head and len(head.group(2)) <= 1024), (True, "ai-wrap", True))
@@ -455,12 +494,13 @@ def test_files():
 
 with tempfile.TemporaryDirectory() as box:
     homes = {}
-    for name in ("claude", "codex", "projects", "damage", "zone", "fork", "lonely", "chain", "orca", "short", "apart", "turns", "bare", "days", "messages", "silent", "page"):
+    for name in ("claude", "codex", "projects", "systems", *ORCA, "damage", "zone", "fork", "lonely", "chain", "orca", "short", "apart", "turns", "bare", "days", "messages", "silent", "page"):
         homes[name] = os.path.realpath(box) + "/" + name
         os.makedirs(homes[name])
     test_claude(homes["claude"])
     test_codex(homes["codex"])
     test_projects(homes["projects"])
+    test_systems(homes["systems"], {place: homes[name] for name, place in ORCA.items()})
     test_damage(homes["damage"])
     test_zone(homes["zone"])
     test_fork(homes["fork"], homes["lonely"], homes["chain"])
@@ -473,5 +513,7 @@ with tempfile.TemporaryDirectory() as box:
 test_files()
 for line in failures:
     print("FAIL", line)
+if not FAR:
+    print("SKIPPED the checks with a far --tz: no time zone data here. Get it with: python -m pip install tzdata")
 print(f"{'FAIL' if failures else 'PASS'} {passed} checks passed, {len(failures)} failed")
 sys.exit(bool(failures))

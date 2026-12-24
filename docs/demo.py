@@ -6,6 +6,7 @@
 import datetime as dt
 import json
 import os
+import pathlib
 import random
 import subprocess
 import sys
@@ -64,34 +65,46 @@ def year(home):
             is_codex = rng.random() < (0.15 if day.month < 6 else 0.5)
             path = f"/.codex/sessions/rollout-{count}.jsonl" if is_codex else f"/.claude/projects/{cwd.replace('/', '-')}/{count}.jsonl"
             os.makedirs(os.path.dirname(home + path), exist_ok=True)
-            with open(home + path, "w") as handle:
+            with open(home + path, "w", encoding="utf-8") as handle:
                 for row in (codex if is_codex else claude)(rng, start, cwd, rng.randint(3, 16), f"demo-{count}"):
                     handle.write(json.dumps(row, ensure_ascii=False) + "\n")
         day += dt.timedelta(days=1)
 
 
-def shoot(page_file):
+def shoot(page_file, out):
+    """The two pictures of the README, and a look at the page on small screens. Returns what is wrong with it."""
     from playwright.sync_api import sync_playwright
+    wrong = []
     with sync_playwright() as p:
         browser = p.chromium.launch(channel="chrome")
-        tab = browser.new_page(viewport={"width": 1280, "height": 800}, device_scale_factor=1.5, reduced_motion="reduce")
-        tab.goto("file://" + page_file)
-        tab.evaluate("document.fonts.ready")
-        tab.wait_for_timeout(600)
-        tab.screenshot(path=OUT + "/cloth.png")
-        first, last = tab.locator("section").nth(0).bounding_box(), tab.locator("section").nth(1).bounding_box()
-        tab.screenshot(path=OUT + "/sections.png", full_page=True, clip={
-            "x": 0, "y": first["y"], "width": 1280, "height": last["y"] + last["height"] - first["y"]})
+        for width, height in ((1280, 800), (390, 844), (320, 568)):
+            tab = browser.new_page(viewport={"width": width, "height": height}, device_scale_factor=1.5, reduced_motion="reduce")
+            tab.on("pageerror", lambda error: wrong.append(f"error on the page: {error}"))
+            tab.goto(pathlib.Path(page_file).as_uri())
+            tab.evaluate("document.fonts.ready")
+            tab.wait_for_timeout(600)
+            over = tab.evaluate("document.documentElement.scrollWidth - innerWidth")
+            if over > 0:
+                wrong.append(f"{over} px too wide on a screen of {width}")
+            if width < 1280:
+                tab.screenshot(path=f"{out}/phone-{width}.png", full_page=True)
+                continue
+            tab.screenshot(path=out + "/cloth.png")
+            first, last = tab.locator("section").nth(0).bounding_box(), tab.locator("section").nth(1).bounding_box()
+            tab.screenshot(path=out + "/sections.png", full_page=True, clip={
+                "x": 0, "y": first["y"], "width": width, "height": last["y"] + last["height"] - first["y"]})
+            tab.locator("#card").screenshot(path=out + "/card.png")
         browser.close()
+    return wrong
 
 
 if __name__ == "__main__":
-    os.makedirs(sys.argv[1] if len(sys.argv) > 1 else HERE, exist_ok=True)
-    OUT = sys.argv[1] if len(sys.argv) > 1 else HERE
+    out = os.path.abspath(sys.argv[1] if len(sys.argv) > 1 else HERE)
+    os.makedirs(out, exist_ok=True)
     with tempfile.TemporaryDirectory() as box:
         home = os.path.realpath(box)
         year(home)
         env = {**os.environ, "CLAUDE_CONFIG_DIR": "", "CODEX_HOME": "", "TZ": "UTC"}
         subprocess.run([sys.executable, "-B", SCRIPTS + "/collect.py", "--year", "2026", "--tz", "UTC", "--home", home], check=True, env=env)
         subprocess.run([sys.executable, "-B", SCRIPTS + "/render.py", home + "/ai-wrap/2026"], check=True)
-        shoot(home + "/ai-wrap/2026/index.html")
+        sys.exit("\n".join(shoot(home + "/ai-wrap/2026/index.html", out)) or None)

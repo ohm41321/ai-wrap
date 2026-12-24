@@ -1,0 +1,4 @@
+# the same bytes on every system
+* text=auto eol=lf
+*.woff2 binary
+*.png binary

@@ -81,3 +81,13 @@ are from that year; they show how large a mistake was, not what to expect.
 - A cloth needs two points per day or a day loses a colour: 365 days on a 633-point screen. It is woven larger and scaled.
 - Codex history rows without a session file have no folder: "ไม่ทราบโปรเจกต์".
 - Orca's journal keeps chats whose transcript is gone, with times but no tokens.
+
+## Traps: other systems
+
+- Windows reads and writes text files in an old code page unless told `encoding="utf-8"`. The log then counts as broken and
+  is left out without a word, or the first Thai letter ends the run. Name the encoding in every `open()` and for both streams.
+- One Windows folder has many spellings: `C:\x`, `c:\x`, `\\?\C:\x`, Git Bash's `/c/x`. `tidy()` makes them one. Its temp folder
+  lies inside the home, and Documents can lie inside OneDrive.
+- `ZoneInfo` finds nothing on Windows without the `tzdata` package, not even UTC. Without `--tz` no zone data is needed.
+- A Linux without a Thai typeface showed the whole page as boxes. Noto Sans Thai is embedded as the last choice, so a Mac or
+  Windows keeps its own.

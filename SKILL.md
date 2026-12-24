@@ -12,14 +12,17 @@ per hour of the day (fuchsia, how much the owner typed). Everything under it exp
 
 ```bash
 python3 scripts/collect.py --year 2026            # reads every session, writes ~/ai-wrap/2026/wrap.json
-python3 scripts/render.py ~/ai-wrap/2026           # index.html, private, with project names
+python3 scripts/render.py ~/ai-wrap/2026 --open    # index.html, private, with project names
 python3 scripts/render.py ~/ai-wrap/2026 --share   # share.html, no names, no phrases
-open ~/ai-wrap/2026/index.html
 ```
+
+On Windows write `python` for `python3`; the rest is the same, `~` included. In WSL, run it once inside and once outside:
+each side keeps its own sessions.
 
 Python 3.9 or newer, standard library only. The first run reads everything (18.5 GB took 15 s with 12 workers); later
 runs read only the files that changed. `--out` writes somewhere else. `--tz` sets another time zone for the days
-and hours on the page; the estimate stays the same, except for a day that New Year cuts in two there.
+and hours on the page; the estimate stays the same, except for a day that New Year cuts in two there. Windows has no
+time zone data: only there, and only for `--tz`, run `python -m pip install tzdata` first.
 
 ## Make it personal
 
@@ -27,7 +30,7 @@ and hours on the page; the estimate stays the same, except for a day that New Ye
    `talk`, a record with a story. Skip what every heavy user has.
 2. Write `~/ai-wrap/<year>/story.json`: any of the keys in `STORY` in `scripts/render.py` (a headline and a note per
    section, plus `persona` and `persona_note`, and `card`, the persona on the picture for others). Write in the owner's
-   language, short, warm, no praise.
+   language, short, warm, no praise. Save it as UTF-8 (in Windows PowerShell 5, `>` and `Out-File` do not).
 3. Every number must be a placeholder, `{path|format}`, filled from `wrap.json` or from `derive()` (`x.*`). Formats:
    `big`, `int`, `dur` (a length of time with its unit, minutes below an hour), `h` (hours without the unit), `pct`, `x`,
    `date`, `time`, `usd`. A typed-in digit is refused, so a sentence cannot go stale.
