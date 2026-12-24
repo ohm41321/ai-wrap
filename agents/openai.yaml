@@ -1,0 +1,4 @@
+interface:
+  display_name: "AI Wrap"
+  short_description: "Your year with Claude Code and Codex, woven from local sessions"
+  default_prompt: "Use $ai-wrap to build this year's summary page from my local Claude Code and Codex sessions."

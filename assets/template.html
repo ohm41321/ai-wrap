@@ -1,0 +1,435 @@
+<!doctype html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<title>AI Wrap __YEAR__</title>
+<style>
+@font-face{font-family:Chonburi;src:url(data:font/woff2;base64,__FONT__) format("woff2");font-display:block}
+:root{
+  color-scheme:light;
+  --ground:#f4f6fb;--paper:#fff;--ink:#15183a;--soft:#545a7c;--line:#d3d9ea;
+  --claude:#e5680a;--codex:#2f45b8;--you:#c2186b;--both:#8d95b8;
+  --display:Chonburi,"Noto Serif Thai",serif;
+  --text:"Sukhumvit Set","IBM Plex Sans Thai","Noto Sans Thai","Leelawadee UI",system-ui,sans-serif;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{margin:0;background:var(--ground);color:var(--ink);font:500 17px/1.7 var(--text);-webkit-font-smoothing:antialiased}
+.wrap{width:min(1120px,100% - 48px);margin-inline:auto}
+h1,h2,.persona{font-family:var(--display);font-weight:400;margin:0;text-wrap:balance}
+p{margin:0}
+:focus-visible{outline:3px solid var(--you);outline-offset:3px}
+
+/* cloth */
+.hero{position:relative;height:100svh;min-height:560px;display:grid;grid-template:1fr 34px/1fr 58px}
+.hero canvas{width:100%;height:100%;display:block;min-width:0;min-height:0}
+.edge{color:var(--soft);font-size:13px;line-height:1;position:relative}
+.edge span{position:absolute;white-space:nowrap}
+#below span{top:11px}
+#beside span{left:10px;transform:translateY(-50%)}
+.hero .tall,.hero.portrait .wide{display:none}
+.hero.portrait .tall{display:inline}
+.ask{position:absolute;inset:0 58px 34px 0;display:grid;place-items:center;visibility:hidden;pointer-events:none;font:400 clamp(44px,8vw,112px)/1.3 var(--display)}
+.tag{position:absolute;left:clamp(20px,6vw,88px);bottom:clamp(70px,13vh,150px);width:min(520px,100% - 98px);background:var(--paper);padding:14px;box-shadow:0 14px 34px rgb(21 24 58/.28)}
+.tag>div{border:2px dashed var(--ink);padding:clamp(18px,3vw,32px)}
+.tag h1{font-size:clamp(40px,6.4vw,76px);line-height:1.15}
+.tag p{margin-top:10px;font-size:clamp(17px,1.6vw,20px)}
+.key{list-style:none;margin:18px 0 0;padding:0;display:grid;gap:4px;font-size:15px;color:var(--soft)}
+.key li{display:grid;grid-template-columns:22px 1fr;gap:10px;align-items:center}
+.key i{margin:0!important}
+.key i,.legend i{display:inline-block;width:22px;height:8px;margin-right:9px;vertical-align:middle;background:var(--c)}
+
+section{padding:clamp(72px,11vh,132px) 0 0}
+section:last-of-type{padding-bottom:110px}
+h2{font-size:clamp(31px,4.7vw,60px);line-height:1.38;max-width:21em}
+h2 b{font-weight:400;background:linear-gradient(var(--u,var(--you)),var(--u,var(--you))) 0 93%/calc(var(--draw)*100%) 5px no-repeat;--draw:1}
+.note{margin-top:14px;color:var(--soft);font-size:19px;max-width:44em}
+.note b{color:var(--ink);font-weight:700}
+.figure{margin-top:42px}
+.split{display:grid;grid-template-columns:minmax(0,7fr) minmax(0,5fr);gap:56px;align-items:start}
+h3{font:700 17px/1.5 var(--text);margin:0 0 14px}
+.legend{display:flex;flex-wrap:wrap;gap:4px 24px;font-size:15px;color:var(--soft);margin-bottom:16px}
+
+/* bars */
+.pick{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:20px}
+.pick button,.save{font:700 15px/1 var(--text);color:var(--ink);background:transparent;border:1.5px solid var(--line);border-radius:4px;padding:12px 14px;cursor:pointer}
+.pick button:hover,.save:hover{border-color:var(--ink)}
+.pick button[aria-pressed=true]{background:var(--ink);border-color:var(--ink);color:#fff}
+.bars{display:grid;gap:11px}
+.bar{display:grid;grid-template-columns:minmax(0,15em) minmax(0,1fr) 6.6em;gap:16px;align-items:center}
+.bar .n{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.bar .t{display:flex;gap:2px;height:20px}
+.bar .t i{display:block;background:var(--c);min-width:2px}
+.bar .t i:last-child{border-radius:0 4px 4px 0}
+.bar .v{font-variant-numeric:tabular-nums;text-align:right;white-space:nowrap}
+.bar:hover .n{font-weight:700}
+.slim .bar{grid-template-columns:minmax(0,7.2em) minmax(0,1fr) 5.8em}
+
+dl{margin:0;display:grid}
+dl div{display:flex;justify-content:space-between;gap:20px;padding:11px 0;border-top:1px solid var(--line)}
+dt{color:var(--soft)}
+dd{margin:0;text-align:right;font-weight:700;font-variant-numeric:tabular-nums}
+dd small{display:block;font-weight:500;font-size:14px;color:var(--soft)}
+
+#monthly{grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:22px 28px}
+#monthly div{display:block;border-top:3px solid var(--ink);padding:12px 0 0}
+#monthly dd{text-align:left;overflow-wrap:anywhere}
+
+svg{display:block;width:100%;height:auto;overflow:visible}
+svg text{font:500 14px var(--text);fill:var(--soft)}
+svg text.val{fill:var(--ink);font-weight:700}
+.strip{display:flex;gap:2px;height:44px;margin-bottom:14px}
+.under{margin-top:44px}
+.strip i{display:block;background:var(--c);min-width:4px}
+
+.heat{display:grid;grid-template-columns:4.6em repeat(24,minmax(0,1fr));gap:2px;font-size:13px;color:var(--soft)}
+.heat i{aspect-ratio:1;display:block;background:var(--c)}
+.heat .h{line-height:1;padding-top:7px;white-space:nowrap}
+.cal{display:grid;grid-auto-flow:column;grid-template-rows:18px repeat(7,auto);grid-auto-columns:minmax(0,36px);gap:3px;font-size:13px;color:var(--soft)}
+.cal i{aspect-ratio:1;background:var(--c);display:block}
+.cal span{white-space:nowrap;line-height:1;width:0}
+
+table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}
+th,td{padding:11px 0 11px 18px;text-align:right;border-top:1px solid var(--line);vertical-align:top}
+th:first-child,td:first-child{text-align:left;padding-left:0;font-weight:500;color:var(--soft)}
+thead th{border-top:0;color:var(--ink);font-weight:700}
+thead th i{display:block;height:5px;background:var(--c);margin-bottom:8px}
+#duo td+td{white-space:nowrap}
+.said{list-style:none;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:6px 34px;align-items:baseline}
+.said li{font-family:var(--display);line-height:1.5;max-width:100%;overflow-wrap:anywhere}
+.said small{font:500 15px var(--text);color:var(--soft);margin-left:7px}
+
+.last{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,360px);gap:64px;align-items:center}
+.persona{font-size:clamp(40px,6.2vw,82px);line-height:1.3;margin-top:8px}
+.last canvas{width:100%;height:auto;display:block;box-shadow:0 14px 34px rgb(21 24 58/.2)}
+.save{background:var(--you);border-color:var(--you);color:#fff;margin-top:28px;font-size:17px;padding:15px 20px}
+.save:hover{background:#9f1257}
+.check{display:block;margin-top:16px;color:var(--soft)}
+.check input{width:18px;height:18px;vertical-align:-3px;margin-right:9px;accent-color:var(--you)}
+.source{color:var(--soft);font-size:16px}
+.source li{margin-bottom:9px;max-width:52em}
+.source ul{padding-left:1.2em;margin:0}
+details{margin-top:28px}
+summary{cursor:pointer;font-weight:700;color:var(--ink)}
+.scroll{overflow-x:auto;margin-top:12px}
+.scroll table{min-width:680px;font-size:15px}
+#tip{position:fixed;z-index:9;pointer-events:none;background:var(--ink);color:#fff;padding:9px 13px;border-radius:4px;font-size:15px;line-height:1.5;max-width:290px;white-space:pre-line;opacity:0;transition:opacity .12s}
+#tip.on{opacity:1}
+
+@media(max-width:860px){
+  .split,.last{grid-template-columns:minmax(0,1fr);gap:44px}
+  .bar,.slim .bar{grid-template-columns:minmax(0,1fr) auto;gap:2px 14px}
+  .bar .t{grid-column:1/-1;grid-row:2;height:14px}
+  .heat{grid-template-columns:2.4em repeat(24,minmax(0,1fr));gap:1px}
+  .hero{grid-template-columns:1fr 44px}
+}
+@media(max-width:380px){.tag h1{font-size:10.6vw}}
+@media(max-width:560px){.wrap{width:calc(100% - 36px)}.hero:not(.portrait) #below span:nth-child(even){display:none}}
+@media print{*{print-color-adjust:exact;-webkit-print-color-adjust:exact}.hero{height:92vh}.figure,h2,.bar,dl div{break-inside:avoid}h2,h3{break-after:avoid}#tip,.pick,.save,.check{display:none}.last canvas{width:auto;height:84vh;margin-inline:auto;break-inside:avoid}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important;scroll-behavior:auto!important}}
+</style>
+</head>
+<body>
+<header class="hero">
+  <canvas id="cloth" role="img" aria-label="ผ้าทอจากข้อมูลทั้งปี ด้ายสีส้มกับสีครามคือวัน ด้ายสีบานเย็นคือชั่วโมง"></canvas>
+  <div class="edge" id="beside" aria-hidden="true"></div>
+  <div class="edge" id="below" aria-hidden="true"></div>
+  <p class="ask" id="ask" aria-hidden="true">ปีนี้ทออะไร</p>
+  <div class="tag" id="tag"><div>
+    <h1>AI Wrap __YEAR__</h1>
+    <p data-s="hero"></p>
+    <ul class="key">
+      <li><i style="--c:var(--claude)"></i><span><span class="wide">ด้ายตั้ง</span><span class="tall">ด้ายนอน</span>สีส้ม วันที่ใช้ Claude</span></li>
+      <li><i style="--c:var(--codex)"></i><span><span class="wide">ด้ายตั้ง</span><span class="tall">ด้ายนอน</span>สีคราม วันที่ใช้ Codex</span></li>
+      <li><i style="--c:var(--you)"></i><span><span class="wide">ด้ายนอน</span><span class="tall">ด้ายตั้ง</span>สีบานเย็น ชั่วโมงที่คุณพิมพ์</span></li>
+    </ul>
+  </div></div>
+</header>
+
+<main class="wrap">
+<section>
+  <h2 data-s="projects"></h2><p class="note" data-s="projects_note"></p>
+  <div class="figure">
+    <div class="pick" id="pick" role="group" aria-label="เลือกตัววัด"></div>
+    <div class="legend"><span><i style="--c:var(--claude)"></i>Claude</span><span><i style="--c:var(--codex)"></i>Codex</span><span id="bothKey"><i style="--c:var(--both)"></i>สลับสองตัว</span></div>
+    <div class="bars" id="projects"></div>
+    <p class="note" id="pickNote" style="font-size:16px"></p>
+  </div>
+  <div class="figure"><h3>โปรเจกต์ประจำเดือน</h3><dl id="monthly"></dl></div>
+</section>
+
+<section id="spent">
+  <h2 data-s="tokens"></h2><p class="note" data-s="tokens_note"></p>
+  <div class="figure split">
+    <div><h3>token ต่อเดือน<span id="unit"></span></h3>
+      <div class="legend"><span><i style="--c:var(--claude)"></i>Claude</span><span><i style="--c:repeating-linear-gradient(135deg,var(--claude) 0 3px,#f8d3b4 3px 6px)"></i>Claude (ประมาณ)</span><span><i style="--c:var(--codex)"></i>Codex</span></div>
+      <svg id="months" viewBox="0 0 640 330" role="img" aria-label="token ต่อเดือน"></svg></div>
+    <div><h3>token หมดไปกับอะไร</h3><div class="strip" id="strip"></div><dl id="parts"></dl></div>
+  </div>
+</section>
+
+<section id="clock">
+  <h2 data-s="clock"></h2><p class="note" data-s="clock_note"></p>
+  <div class="figure"><h3>จำนวนข้อความ แยกตามวันและชั่วโมง</h3><div class="heat" id="heat"></div></div>
+</section>
+
+<section>
+  <h2 data-s="calendar"></h2><p class="note" data-s="calendar_note"></p>
+  <div class="figure split">
+    <div><h3>token ต่อวัน ยิ่งเข้มยิ่งใช้เยอะ</h3><div class="cal" id="cal"></div></div>
+    <div><h3>สถิติของปี</h3><dl id="records"></dl></div>
+  </div>
+</section>
+
+<section>
+  <h2 data-s="duo"></h2><p class="note" data-s="duo_note"></p>
+  <div class="figure split">
+    <div><table id="duo"></table><div class="under" id="shared"><h3>วันที่ใช้</h3><div class="strip" id="together"></div><dl id="togetherList"></dl></div></div>
+    <div><h3>โมเดลที่ใช้หนักสุด</h3><div class="bars slim" id="models"></div></div>
+  </div>
+</section>
+
+<section id="words">
+  <h2 data-s="talk"></h2><p class="note" data-s="talk_note"></p>
+  <div class="figure" id="saidBox"><h3>ข้อความที่พิมพ์ซ้ำบ่อยสุด</h3><ul class="said" id="said"></ul></div>
+</section>
+
+<section id="work">
+  <h2 data-s="crew"></h2><p class="note" data-s="crew_note"></p>
+  <div class="figure split">
+    <div><h3>AI ทำงานพร้อมกันกี่ตัว</h3><div class="bars slim" id="crowd"></div>
+      <div class="under" id="programsBox"><h3>คำสั่งที่ AI รันบ่อยสุด</h3><div class="bars slim" id="programs"></div></div></div>
+    <div><h3>งานที่ AI ลงมือทำ</h3><dl id="crew"></dl></div>
+  </div>
+</section>
+
+<section class="last">
+  <div>
+    <p>ปีนี้คุณคือ</p>
+    <p class="persona" data-s="persona"></p>
+    <p class="note" data-s="persona_note"></p>
+    <button class="save" id="save" type="button">บันทึกภาพไปแชร์</button>
+    <label class="check"><input type="checkbox" id="hide" checked>ซ่อนชื่อโปรเจกต์ในภาพ</label>
+  </div>
+  <canvas id="card" width="1080" height="1920" role="img" aria-label="ภาพสรุปสำหรับแชร์"></canvas>
+</section>
+
+<section>
+  <h3>ตัวเลขมาจากไหน</h3>
+  <div class="source"><ul id="source"></ul></div>
+  <details><summary>ตารางโปรเจกต์ทั้งหมด</summary><div class="scroll"><table id="table"></table></div></details>
+</section>
+</main>
+<div id="tip" role="status"></div>
+
+<script type="application/json" id="data">__DATA__</script>
+<script>__GSAP__</script>
+<script>
+(()=>{
+const W=JSON.parse(document.getElementById('data').textContent),$=id=>document.getElementById(id);
+const MON=['ม.ค.','ก.พ.','มี.ค.','เม.ย.','พ.ค.','มิ.ย.','ก.ค.','ส.ค.','ก.ย.','ต.ค.','พ.ย.','ธ.ค.'],DOW=['จันทร์','อังคาร','พุธ','พฤหัส','ศุกร์','เสาร์','อาทิตย์'],DOWS=['จ.','อ.','พ.','พฤ.','ศ.','ส.','อา.'];
+const int=v=>Math.round(v).toLocaleString('en-US'),hr=v=>v>=9.95?int(v):v.toFixed(1),dur=(v,unit=' ชั่วโมง')=>v>=59.5/60?hr(v)+unit:v&&v*60<.5?'ไม่ถึงนาที':Math.round(v*60)+' นาที',hrs=v=>dur(v,' ชม.');
+const big=v=>{for(const[s,w]of[[1e12,'ล้านล้าน'],[1e9,'พันล้าน'],[1e6,'ล้าน']])if(v>=s){const n=v/s;return(n<100?n.toFixed(1):int(n))+' '+w}return int(v)};
+const day=s=>+s.slice(8,10)+' '+MON[+s.slice(5,7)-1],mon=s=>MON[+s.slice(5,7)-1];
+const el=(tag,o={},...kids)=>{const e=document.createElement(tag);for(const k in o)k==='css'?e.style.cssText=o[k]:k in e?e[k]=o[k]:e.setAttribute(k,o[k]);e.append(...kids);return e};
+const svg=(tag,o,text)=>{const e=document.createElementNS('http://www.w3.org/2000/svg',tag);for(const k in o)e.setAttribute(k,o[k]);if(text!=null)e.textContent=text;return e};
+
+// sentences: numbers arrive marked, and get a thread under them
+document.querySelectorAll('[data-s]').forEach(e=>{
+  const s=W.story[e.dataset.s]||'';if(!s){e.remove();return}
+  s.split(/(\x01[^\x02]*\x02)/).forEach(p=>e.append(p[0]==='\x01'?el('b',{textContent:p.slice(1,-1)}):p))});
+
+// tooltip
+const tip=$('tip'),hint=(e,text)=>{e.dataset.tip=text;e.setAttribute('aria-label',text.replace(/\n/g,', '))};
+// under the mark, or above it when the window ends there; never on the mark or its focus ring
+const place=(x,above,below)=>{const r=tip.getBoundingClientRect();tip.style.left=Math.max(8,Math.min(innerWidth-r.width-8,x+14))+'px';tip.style.top=(below+r.height+8>innerHeight?Math.max(8,above-r.height):below)+'px'};
+addEventListener('pointermove',ev=>{const t=ev.target.closest&&ev.target.closest('[data-tip]');if(t){tip.textContent=t.dataset.tip;tip.classList.add('on');place(ev.clientX,ev.clientY-12,ev.clientY+18)}else tip.classList.remove('on')});
+const showAt=t=>{if(!t){tip.classList.remove('on');return}const r=t.getBoundingClientRect();tip.textContent=t.dataset.tip;tip.classList.add('on');place(r.left,r.top-14,r.bottom+14)};
+addEventListener('focusin',ev=>showAt(ev.target.closest('[data-tip]')));
+/* a finger does not hover: a tap shows the value, a tap elsewhere or a scroll takes it away */
+addEventListener('pointerdown',ev=>{if(ev.pointerType!=='mouse')showAt(ev.target.closest&&ev.target.closest('[data-tip]'))});
+addEventListener('pointercancel',()=>showAt());
+
+// the cloth: one band of warp per day, one band of weft per hour, a 2/2 twill where they cross.
+// Days run across a wide window and down a tall one. Every day gets as many threads as the next, two at least,
+// so a day with both tools always shows both. A day of old messages whose tokens nobody kept is the palest thread.
+const C={claude:[229,104,10],codex:[47,69,184],you:[194,24,107],bare:[250,251,255]};
+const N=W.days.length,hours=W.x.hours,maxHour=Math.max(...hours,1),dayTotal=W.days.map(d=>d.claude+d.codex),maxDay=Math.max(...dayTotal,1);
+const mix=(a,b,t)=>[0,1,2].map(i=>a[i]+(b[i]-a[i])*t),between=(v,a,b)=>Math.max(a,Math.min(b,v));
+function weave(w,h,size,tall){
+  const L=tall?h:w,M=tall?w:h,k=Math.max(2,Math.round(L/N/size)),m=Math.max(1,Math.round(M/24/size)),warp=[],weft=[];
+  W.days.forEach((d,i)=>{const t=dayTotal[i],v=Math.pow(t/maxDay,.55),own=d.used===3?between(t?Math.round(k*d.claude/t):k>>1,1,k-1):d.used===1?k:0;
+    for(let q=0;q<k;q++)warp.push(d.used?mix(C.bare,q<own?C.claude:C.codex,.22+.78*v):C.bare)});
+  for(let g=0;g<24;g++)for(let q=0;q<m;q++)weft.push(hours[g]?mix(C.bare,C.you,Math.pow(hours[g]/maxHour,.8)):C.bare);
+  const cut=(len,n)=>Array.from({length:len},(_,p)=>{const i=Math.floor(p*n/len);return[i,Math.floor((p+1)*n/len)!==i]}),A=cut(L,N*k),B=cut(M,24*m);
+  const full=el('canvas',{width:w,height:h}),bare=el('canvas',{width:w,height:h}),fx=full.getContext('2d'),bx=bare.getContext('2d'),fi=fx.createImageData(w,h),bi=bx.createImageData(w,h),f=fi.data,b=bi.data;
+  for(let y=0,o=0;y<h;y++)for(let x=0;x<w;x++,o+=4){const[i,ie]=A[tall?y:x],[j,je]=B[tall?x:y],up=((i+j)&3)<2,c=up?warp[i]:weft[j],e=(up?ie:je)?.84:1,u=warp[i];
+    f[o]=c[0]*e;f[o+1]=c[1]*e;f[o+2]=c[2]*e;f[o+3]=255;b[o]=u[0];b[o+1]=u[1];b[o+2]=u[2];b[o+3]=ie?70:255}
+  fx.putImageData(fi,0,0);bx.putImageData(bi,0,0);return{full,bare,w,h,tall,L,M}}
+// s.warp: 0 to 1, the days dropping in one after another. s.weft: 0 to 24, the hours the shuttle has carried across.
+const DONE={warp:1,weft:24,tag:1},PASS=2,LAG=.35;
+function draw(x,c,s){
+  const part=(from,a,al,b,bl)=>al>0&&bl>0&&(c.tall?x.drawImage(from,b,a,bl,al,b,a,bl,al):x.drawImage(from,a,b,al,bl,a,b,al,bl));
+  if(s.weft>=24){x.drawImage(c.full,0,0);return}
+  x.fillStyle='#fafbff';x.fillRect(0,0,c.w,c.h);
+  for(let i=0;i<N;i++){const t=between((s.warp*(1+LAG)-i/N)/LAG,0,1),a=Math.floor(i*c.L/N),z=Math.floor((i+1)*c.L/N);part(c.bare,a,z-a,0,Math.round(c.M*(1-Math.pow(1-t,3))))}
+  if(s.weft<=0)return;
+  const g=Math.floor(s.weft/PASS),q0=Math.floor(g*PASS*c.M/24),q1=Math.floor((g+1)*PASS*c.M/24),run=Math.round(c.L*(s.weft/PASS-g)),back=g%2;
+  part(c.full,0,c.L,0,q0);part(c.full,back?c.L-run:0,run,q0,q1-q0);
+  const at=back?c.L-run:run,mid=(q0+q1)/2,half=(q1-q0)*.9,thick=(q1-q0)*.2;
+  x.fillStyle='#c2186b';x.beginPath();c.tall?x.ellipse(mid,at,thick,half,0,0,7):x.ellipse(at,mid,half,thick,0,0,7);x.fill()}
+const cloth=$('cloth'),hero=cloth.parentElement;let made;
+function loom(){
+  // a whole year on a small screen needs more threads than the screen has points: weave it larger, the browser scales it
+  const r=cloth.getBoundingClientRect(),s=Math.max(Math.min(2,devicePixelRatio||1),2*N/Math.max(r.width,r.height,1)),w=Math.ceil(r.width*s-.01),h=Math.ceil(r.height*s-.01);if(!w||!h||(made&&made.w===w&&made.h===h))return;
+  cloth.width=w;cloth.height=h;made=weave(w,h,3*s,h>w);hero.classList.toggle('portrait',made.tall);draw(cloth.getContext('2d'),made,DONE);
+  const at=(id,text,share)=>$(id).append(el('span',{textContent:text,css:id==='below'?`left:${share*100}%`:`top:max(8px,${share*100}%)`}));
+  $('below').replaceChildren();$('beside').replaceChildren();
+  W.days.forEach((d,i)=>{if(d.d.endsWith('-01')||(i===0&&+d.d.slice(8)<20))at(made.tall?'beside':'below',mon(d.d),(i+(made.tall?.5:0))/N)});
+  for(let g=0;g<24;g+=made.tall?6:3)at(made.tall?'below':'beside',g+':00',(g+(made.tall?0:.5))/24)}
+loom();
+
+// projects
+const METRIC={hands:['เวลาที่นั่งคุย',hrs,'เวลาระหว่างข้อความที่ห่างกันไม่เกิน 15 นาทีในโปรเจกต์เดียวกัน เป็นค่าประมาณ'],agent:['เวลาที่ AI ทำงาน',hrs,'รวมทุกตัวที่ทำงานพร้อมกัน เฉพาะ session ที่ยังมีบันทึก'],tokens:['token',big,'เฉพาะ session ที่ไฟล์ยังอยู่'],prompts:['ข้อความ',int,''],days:['วันที่กลับมาทำ',v=>int(v)+' วัน','จำนวนวันที่ส่งข้อความถึงโปรเจกต์นี้']};
+const reach=track=>track.lastElementChild?track.lastElementChild.getBoundingClientRect().right-track.getBoundingClientRect().left:0;
+const bar=(name,parts,max,label,note)=>{const track=el('span',{className:'t'});parts.forEach(([v,c])=>v>0&&track.append(el('i',{css:`--c:${c};width:${v/max*100}%`})));const b=el('div',{className:'bar',tabIndex:0},el('span',{className:'n',textContent:name}),track,el('span',{className:'v',textContent:label}));hint(b,note);return b};
+let moveBars=()=>{};
+function showProjects(key){
+  const[,f,note]=METRIC[key];[...$('pick').children].forEach(b=>b.setAttribute('aria-pressed',b.dataset.k===key));$('bothKey').hidden=key!=='hands'||!W.totals.hands_by_tool.both;
+  const rows=[...W.projects].sort((a,b)=>b[key]-a[key]).filter(p=>p[key]>0&&!W.x.not_projects.includes(p.name)).slice(0,10),max=Math.max(...rows.map(p=>p[key]),1e-9),box=$('projects');
+  const before=new Map([...box.children].map(e=>[e.dataset.name,{top:e.offsetTop,width:reach(e.querySelector('.t'))}]));
+  box.replaceChildren(...rows.map(p=>{const s=p.split[key],seg=s?[[s[0],'var(--claude)'],[s[1],'var(--codex)'],[s[2]||0,'var(--both)']]:[[p[key],'var(--ink)']];
+    const e=bar(p.name,seg,max,f(p[key]),`${p.name}\n${s?`Claude ${f(s[0])}\nCodex ${f(s[1])}\n`+(s[2]?`สลับสองตัว ${f(s[2])}\n`:''):''}คุยกัน ${p.days} วัน`+(p.spaces.length?`\nworkspace: ${p.spaces.slice(0,3).map(x=>x[0]).join(', ')}`:''));e.dataset.name=p.name;return e}));
+  moveBars(before);
+  const rest=key==='days'?0:W.projects.filter(p=>W.x.not_projects.includes(p.name)).reduce((a,p)=>a+p[key],0);$('pickNote').textContent=[note,key==='hands'&&W.totals.switching_hours?`ช่วงสลับข้ามโปรเจกต์ ${f(W.totals.switching_hours)} ไม่ได้นับให้ใคร`:'',rest?`อีก ${f(rest)} อยู่นอกโปรเจกต์หรือระบุไม่ได้`:''].filter(Boolean).join(' · ')}
+for(const k in METRIC)$('pick').append(el('button',{type:'button',textContent:METRIC[k][0],'data-k':k,onclick:()=>showProjects(k)}));
+showProjects(!W.totals.prompts?'agent':W.projects.some(p=>p.hands>0&&!W.x.not_projects.includes(p.name))?'hands':'prompts');
+const row=(a,b,small)=>el('div',{},el('dt',{textContent:a}),el('dd',{textContent:b},...(small?[el('small',{textContent:small})]:[])));
+W.months.filter(m=>m.top).forEach(m=>$('monthly').append(row(mon(m.m),m.top,dur(m.top_hands))));if(!$('monthly').children.length)$('monthly').parentElement.remove();
+
+// drawn for a phone or a wide window, and again when one becomes the other
+const narrow=matchMedia('(max-width:860px)');
+function drawMonths(){const g=$('months'),H=270,B=290,n=W.months.length,V=narrow.matches?340:640,step=V/n,bw=Math.min(64,step*.62),max=Math.max(...W.months.map(m=>m.claude+m.codex),1);
+ const[scale,unit]=[[1e9,' (พันล้าน)'],[1e6,' (ล้าน)']].find(u=>max>=u[0])||[1,''];$('unit').textContent=unit;
+ g.replaceChildren();g.setAttribute("viewBox",`0 0 ${V} 330`);const defs=svg('defs',{}),pat=svg('pattern',{id:'hatch',width:6,height:6,patternUnits:'userSpaceOnUse',patternTransform:'rotate(45)'});pat.append(svg('rect',{width:6,height:6,fill:'#f8d3b4'}),svg('rect',{width:3,height:6,fill:'#e5680a'}));defs.append(pat);g.append(defs,svg('line',{x1:0,x2:V,y1:B,y2:B,stroke:'#d3d9ea'}));
+ W.months.forEach((m,i)=>{const x=i*step+(step-bw)/2,k=(H-24)/max;let y=B;const box=svg('g',{tabindex:0});
+  [[m.codex,'#2f45b8'],[m.claude-m.est,'#e5680a'],[m.est,'url(#hatch)']].forEach(([v,c])=>{const h=v*k;if(h<.5)return;y-=h;box.append(svg('rect',{x,y,width:bw,height:Math.max(1,h-2),fill:c}))});
+  box.append(svg('rect',{x:i*step,y:0,width:step,height:B,fill:'transparent'}));hint(box,`${mon(m.m)}\nClaude ${big(m.claude)}${m.est?` (ประมาณ ${big(m.est)})`:''}\nCodex ${big(m.codex)}\n${int(m.prompts)} ข้อความ`);
+  g.append(box,svg('text',{x:i*step+step/2,y:B+24,'text-anchor':'middle'},mon(m.m)));if(m.claude+m.codex)g.append(svg('text',{x:i*step+step/2,y:y-9,'text-anchor':'middle',class:'val'},scale>1?((m.claude+m.codex)/scale).toFixed(1):int(m.claude+m.codex)))})}
+{const P=Object.values(W.totals.parts),s=k=>P.reduce((a,p)=>a+(p[k]||0),0),items=[['input ที่อ่านจาก cache',s('cached'),'#8d95b8'],['input ใหม่',s('fresh')+s('written'),'#4d5580'],['AI คิดและเขียนเอง',s('out'),'#15183a']],all=items.reduce((a,i)=>a+i[1],0)||1;
+ items.forEach(([n,v,c])=>{const i=el('i',{css:`--c:${c};flex:${v/all} 1 0`});hint(i,`${n}\n${big(v)}`);$('strip').append(i);
+  const pct=v/all*100,d=row(n,big(v),(pct<1?pct.toFixed(1):Math.round(pct))+'%');d.firstChild.prepend(el('i',{css:`display:inline-block;width:12px;height:12px;margin-right:9px;background:${c}`}));$('parts').append(d)})}
+
+// hours
+function drawHours(){const g=$('heat'),max=Math.max(...W.heat.flat(),1),css=v=>v?`rgb(${mix([250,222,234],[150,10,78],Math.pow(v/max,.75)).map(Math.round)})`:'#e8ecf6',tiny=narrow.matches;g.replaceChildren();
+ W.heat.forEach((r,d)=>{g.append(el('span',{textContent:(tiny?DOWS:DOW)[d],css:'align-self:center;line-height:1'}));r.forEach((v,h)=>{const i=el('i',{css:`--c:${css(v)}`});hint(i,`${DOW[d]} ${h}:00\n${int(v)} ข้อความ`);g.append(i)})});
+ g.append(el('span'));for(let h=0;h<24;h++){const top=W.x.top_hour,on=h===top||(h%(tiny?6:3)===0&&Math.abs(h-top)>1);g.append(el('span',{className:'h',textContent:on?h+(tiny?'':':00'):'',css:h===top?'color:var(--ink);font-weight:700':''}))}}
+
+// calendar: one row of weeks, or two on a phone once the year is long, so that a day stays big enough to tap
+function drawCal(){const g=$('cal'),first=new Date(W.days[0].d+'T00:00:00'),pad=(first.getDay()+6)%7,max=Math.max(...dayTotal,1),weeks=Math.ceil((N+pad)/7),per=narrow.matches&&weeks>30?Math.ceil(weeks/2):weeks;let seen='';
+ g.replaceChildren();g.style.gridTemplateRows='18px repeat(7,auto)'+(per<weeks?' 34px repeat(7,auto)':'');
+ W.days.forEach((d,i)=>{const at=i+pad,w=at/7|0,c=w%per+1,top=w<per?1:9,r=at%7+top+1,v=dayTotal[i],month=d.d.slice(0,7);if((month!==seen||(c===1&&w))&&(at%7===0||i===0)){const soon=W.days.slice(i,i+15).some(q=>q.d.endsWith("-01")&&q.d.slice(0,7)!==month);seen=month;if(!soon||(i&&c>1))g.append(el('span',{textContent:mon(d.d),css:`grid-area:${top}/${c};align-self:end`}))}
+  const k=el('i',{css:`grid-area:${r}/${c};--c:${v?`rgb(${mix([205,212,235],[21,24,58],Math.pow(v/max,.6)).map(Math.round)})`:d.prompts?'#dfe4f2':'#e8ecf6'}`});hint(k,`${day(d.d)}\n${v?big(v)+' token'+(d.est?' (มีส่วนประมาณ)':''):'ไม่มีข้อมูล token'}\n${int(d.prompts)} ข้อความ`);g.append(k)})}
+
+drawMonths();drawHours();drawCal();narrow.addEventListener('change',()=>{if($('months'))drawMonths();drawCal();if($('heat'))drawHours()});
+const R=W.records,put=(id,...a)=>$(id).append(row(...a));
+if(R.busiest_day.tokens)put('records','วันที่ใช้ token หนักสุด',big(R.busiest_day.tokens),day(R.busiest_day.d));
+if(R.chattiest_day.prompts)put('records','วันที่พิมพ์เยอะสุด',int(R.chattiest_day.prompts)+' ข้อความ',day(R.chattiest_day.d));
+if(R.longest_sitting&&R.longest_sitting.hours)put('records','นั่งยาวสุดรวดเดียว',dur(R.longest_sitting.hours),`${day(R.longest_sitting.start)} ${R.longest_sitting.start.slice(11,16)} ถึง ${R.longest_sitting.end.slice(11,16)}`);
+if(R.latest_prompt)put('records','ดึกสุดที่ยังพิมพ์อยู่',R.latest_prompt.at.slice(11,16)+' น.',day(R.latest_prompt.at));
+if(R.longest_session.hours)put('records','session ที่ AI ทำงานนานสุด',dur(R.longest_session.hours),R.longest_session.project);
+if(R.first_prompt)put('records','ข้อความแรกของปี',day(R.first_prompt.at),'“'+R.first_prompt.text+'”');
+
+// Claude and Codex
+{const t=W.totals,names={claude:'Claude',codex:'Codex'},use=Object.keys(names).filter(k=>t.sessions_by_tool[k]||t[k]),fav=k=>(W.models.find(m=>m.tool===k)||{}).model||'-',body=el('tbody');
+ const line=(n,f)=>body.append(el('tr',{},el('td',{textContent:n}),...use.map(k=>el('td',{textContent:f(k)}))));
+ $('duo').append(el('thead',{},el('tr',{},el('th'),...use.map(k=>el('th',{},el('i',{css:`--c:var(--${k})`}),names[k])))),body);
+ line('เวลาที่นั่งคุย',k=>hrs(t.hands_by_tool[k]));line('ข้อความ',k=>int(t.prompts_by_tool[k]));line('session',k=>int(t.sessions_by_tool[k]));line('token',k=>big(t[k]));
+ line('token ที่คิดและเขียนเอง',k=>big((t.parts[k]||{}).out||0));line('โมเดลประจำ',k=>fav(k).replace('claude-',''));
+ const d=t.days_by_tool,all=d.claude+d.codex+d.both;if(use.length<2||!all)$('shared').remove();else[['Claude อย่างเดียว',d.claude,'var(--claude)'],['ทั้งคู่',d.both,'repeating-linear-gradient(135deg,var(--claude) 0 7px,var(--codex) 7px 14px)'],['Codex อย่างเดียว',d.codex,'var(--codex)']].forEach(([n,v,c])=>{if(!v)return;
+  const i=el('i',{css:`--c:${c};flex:${v/all} 1 0`});hint(i,`${n}\n${int(v)} วัน`);$('together').append(i);const e=row(n,int(v)+' วัน');e.firstChild.prepend(el('i',{css:`display:inline-block;width:12px;height:12px;margin-right:9px;background:${c}`}));$('togetherList').append(e)});
+ const top=W.models.filter(m=>m.tokens>0).slice(0,8),max=top.length?top[0].tokens:1;
+ top.forEach(m=>$('models').append(bar(m.model.replace('claude-',''),[[m.tokens,`var(--${m.tool})`]],max,big(m.tokens),`${m.model}\n${big(m.tokens)} token${m.estimated?`\nประมาณ ${big(m.estimated)}`:''}`)));if(!top.length)$('models').parentElement.remove()}
+
+// words
+{const p=W.talk.phrases;if(!p.length)$('saidBox').remove();else p.slice(0,12).forEach(([t,n])=>$('said').append(el('li',{textContent:t,css:`font-size:${Math.round(20+34*Math.sqrt(n/p[0][1]))}px`},el('small',{textContent:int(n)+' ครั้ง'}))))}
+
+// crew
+{const h=W.totals.crowd_hours,most=Math.max(...h,.1);['1 ตัว','2 ตัว','3 ตัว','4 ตัวขึ้นไป'].forEach((k,i)=>$('crowd').append(bar(k,[[h[i],'var(--ink)']],most,hrs(h[i]),`${k}\n${dur(h[i])}`)))}
+{const c=W.crew,n=c.counts,max=c.programs.length?c.programs[0][1]:1;c.programs.slice(0,10).forEach(([k,v])=>$('programs').append(bar(k,[[v,'var(--ink)']],max,int(v),`${k}\nอยู่ใน ${int(v)} คำสั่ง`)));if(!c.programs.length)$('programsBox').remove();
+ put('crew','รันคำสั่งใน terminal',int(n.commands||0)+' ครั้ง');put('crew','ไฟล์ที่สั่งแก้',int(c.files_touched)+' ไฟล์');put('crew','บรรทัดที่เพิ่ม',int(c.lines_added));
+ put('crew','สั่ง git commit',int(n.commits||0)+' ครั้ง');put('crew','ค้นเว็บ',int(n.web_searches||0)+' ครั้ง');if(n.images)put('crew','สร้างภาพ',int(n.images)+' ภาพ');put('crew','แตกงานให้ AI ตัวอื่น',int(n.spawned||0)+' ครั้ง');
+ put('crew','คุณกดหยุดกลางคัน',int(n.interrupts||0)+' ครั้ง');put('crew','บทสนทนายาวจนต้องย่อ',int(n.compactions||0)+' ครั้ง');
+ if(W.cost.claude_api_usd>0)put('crew','ถ้าจ่าย Claude ตามราคา API','$'+int(W.cost.claude_api_usd),`เฉพาะ ${int(W.cost.sessions_counted)} session ที่ไฟล์ยังอยู่`)}
+
+// share picture
+const plain=s=>(s||'').replace(/[\x01\x02]/g,'');
+function lines(x,text,max){const seg=Intl.Segmenter?[...new Intl.Segmenter('th',{granularity:'word'}).segment(text)].map(s=>s.segment):text.split(/(?<= )/),out=[''];seg.forEach(s=>{if(x.measureText(out[out.length-1]+s).width>max&&out[out.length-1])out.push(s.trimStart());else out[out.length-1]+=s});return out}
+let cardCloth;
+function card(s=DONE){
+  const c=$('card'),x=c.getContext('2d'),t=W.totals,hide=$('hide').checked;cardCloth=cardCloth||weave(1080,1920,5,true);draw(x,cardCloth,s);if(s.tag<=0)return;x.save();x.globalAlpha=Math.min(1,s.tag*2);x.translate(0,(1-s.tag)*-70);
+  const L=70,top=640,w=940,h=1190;x.shadowColor='rgba(21,24,58,.35)';x.shadowBlur=50;x.shadowOffsetY=20;x.fillStyle='#fff';x.fillRect(L,top,w,h);x.shadowColor='transparent';
+  x.strokeStyle='#15183a';x.lineWidth=4;x.setLineDash([16,12]);x.strokeRect(L+26,top+26,w-52,h-52);x.setLineDash([]);
+  x.fillStyle='#15183a';x.textBaseline='alphabetic';x.font='92px Chonburi';x.fillText('AI Wrap '+W.meta.year,L+72,top+158);
+  x.font='500 38px "Sukhumvit Set","Noto Sans Thai",sans-serif';x.fillStyle='#545a7c';x.fillText('ปีนี้ฉันคือ',L+72,top+240);
+  x.fillStyle='#c2186b';x.font='70px Chonburi';let y=top+335;lines(x,plain(hide?W.story.card:W.story.persona),w-144).slice(0,2).forEach(s=>{x.fillText(s,L+72,y);y+=96});
+  const facts=[['คุยกับ AI',dur(t.hands_hours)],['ข้อความที่พิมพ์',int(t.prompts)],['token',big(t.tokens)],['AI ทำงานพร้อมกันสูงสุด',R.crowd.agents+' ตัว'],W.x.measured_top&&!hide?['โปรเจกต์แห่งปี',W.x.top.name]:['โปรเจกต์ที่ทำ',int(t.projects)],['ใช้ติดกันนานสุด',R.streak.days+' วัน']].filter((_,i)=>[t.hands_hours,t.prompts,t.tokens,R.crowd.agents,1,R.streak.days][i]);
+  y=Math.max(y+10,top+470);const step=Math.min(130,(top+h-60-y)/facts.length);
+  facts.forEach(([a,b])=>{x.fillStyle='#d3d9ea';x.fillRect(L+72,y,w-144,2);x.fillStyle='#545a7c';x.font='500 36px "Sukhumvit Set","Noto Sans Thai",sans-serif';x.fillText(a,L+72,y+step*.63);const left=x.measureText(a).width;x.fillStyle='#15183a';let z=50;do{x.font=`${z}px Chonburi`;z-=2}while(x.measureText(b).width>w-184-left&&z>22);x.textAlign='right';x.fillText(b,L+w-72,y+step*.65);x.textAlign='left';y+=step});x.restore()}
+document.fonts.load('70px Chonburi','กA1').then(()=>card(),()=>card());$('hide').onchange=()=>card();
+let stopCard=()=>{};
+/* toBlob waits for an idle browser and could take seconds, toDataURL answers at once */
+$('save').onclick=()=>{stopCard();card();el('a',{href:$('card').toDataURL('image/png'),download:`ai-wrap-${W.meta.year}.png`}).click()};
+
+// sources
+{const c=W.coverage,m=W.meta,say=t=>$('source').append(el('li',{textContent:t}));
+ say(`อ่านจากไฟล์ในเครื่องนี้เท่านั้น ตั้งแต่ ${day(m.first)} ถึง ${day(m.last)} ${m.year}: Claude ${int(c.files.claude||0)} session, Codex ${int(c.files.codex||0)} session และ AI ลูกทีมอีก ${int((c.files.claude_sub||0)+(c.files.codex_sub||0))} ไฟล์`);
+ if(c.estimated_share>0)say(`token ${Math.round(c.estimated_share*100)}% เป็นค่าประมาณ เพราะ transcript เก่าของ Claude ถูกลบไปแล้ว จึงใช้ยอดรายวันที่ Claude จดไว้ เฉพาะส่วนที่ไม่มีไฟล์ หารด้วย ${c.claude_double_count.toFixed(2)} เพราะยอดนั้นนับซ้ำ`+(c.estimate_error!=null?` ลองประมาณ ${c.calibration_days} วันที่รู้คำตอบแล้ว ต่างจากจริงเฉลี่ย ${Math.max(1,Math.round(c.estimate_error*100))}%`:''));
+ if(c.claude_log_not_counted>0)say(`Claude จดไว้อีก ${big(c.claude_log_not_counted)} token ที่ไม่มีไฟล์ให้ตรวจ ไม่ได้รวมในยอดใด ${c.claude_double_count?'เพราะอยู่ในวันที่คร่อมขอบปีของเขตเวลาที่เลือก':'เพราะบันทึกนั้นนับซ้ำ และไม่มีวันที่ไฟล์ครบให้วัดว่าซ้ำกี่เท่า'}`);
+ if(c.recovered.history_prompts||c.recovered.orca_sessions)say(`กู้ข้อความ ${int(c.recovered.history_prompts||0)} รายการจาก history และ ${int(c.recovered.orca_sessions||0)} session จาก Orca ส่วนนี้ไม่มีข้อมูล token ต่อโปรเจกต์`);
+ if(c.codex_reports_without_detail&&c.codex_reports_without_detail.reports)say(`Codex รายงานยอดรวมโดยไม่บอกรายละเอียด ${int(c.codex_reports_without_detail.reports)} ครั้ง ${big(c.codex_reports_without_detail.tokens)} token ไม่ได้รวมในยอดใด`);
+ {const quiet=W.days.filter(d=>d.used&&!(d.claude+d.codex)).length;say('วันที่ใช้ Claude หรือ Codex = วันที่มีข้อความถึงตัวนั้นหรือมี token ของตัวนั้น อย่างใดอย่างหนึ่งก็พอ'+(quiet?` มี ${int(quiet)} วันที่เหลือแต่ข้อความ ไม่มียอด token`:''))}
+ say('เวลาที่นั่งคุย = ช่วงระหว่างข้อความที่ห่างกันไม่เกิน 15 นาที ช่วงที่ข้ามโปรเจกต์หรือข้ามเครื่องมือแยกไว้ต่างหาก');
+ say('เวลาที่ AI ทำงาน = ระยะเวลาต่อรอบที่ Codex จดไว้ ส่วน Claude ไม่มีข้อมูลนี้ จึงใช้ช่วงที่มีการขยับไม่ห่างเกิน 5 นาที และตัดช่วงที่รอคุณออก'+(c.orca_agent_hours?` รวม ${dur(c.orca_agent_hours)}ที่กู้จาก Orca`:''));
+ say('กรองข้อความอัตโนมัติที่ตรวจพบออกแล้ว ข้อความที่มีแต่ไฟล์แนบนับเป็นข้อความ แต่ไม่ใช้คิดความยาว');
+ say('คำสั่ง ไฟล์ บรรทัด และค่าใช้จ่าย นับจาก session ที่ไฟล์ยังอยู่เท่านั้น และนับที่สั่ง ไม่ได้ตรวจว่าสำเร็จทุกครั้ง');
+ for(const k in c.other_tools)say(`มีข้อความถึง ${k[0].toUpperCase()+k.slice(1)} อีก ${int(c.other_tools[k])} ข้อความ ไม่ได้รวมในตัวเลขใด`);
+ const T=$('table'),head=['โปรเจกต์','นั่งคุย (ชม.)','AI ทำงาน (ชม.)','ข้อความ','token','วัน','ช่วง'];T.append(el('thead',{},el('tr',{},...head.map(h=>el('th',{textContent:h})))),el('tbody',{},...W.projects.map(p=>el('tr',{},...[p.name,p.hands.toFixed(1),p.agent.toFixed(1),int(p.prompts),p.tokens?big(p.tokens):'-',p.days,p.first?`${day(p.first)} - ${day(p.last)}`:'-'].map(v=>el('td',{textContent:v})))))) }
+
+if(!W.totals.prompts){$('clock').remove();$('words').remove()}
+if(!W.totals.tokens)$('spent').remove();
+if(!W.totals.agent_hours&&!W.crew.counts.commands)$('work').remove();
+
+// motion: a layer on top of a finished page. Without GSAP, in print or with reduced motion nothing below runs.
+if(window.gsap)gsap.matchMedia().add('screen and (prefers-reduced-motion:no-preference)',()=>{
+  const watch=[],enter=(e,play)=>{if(!e||e.getBoundingClientRect().bottom<0)return;const io=new IntersectionObserver(l=>{if(l.some(i=>i.isIntersecting)){io.disconnect();play()}});io.observe(e);watch.push(io)};
+  // opening: the question, the days drop in, the shuttle carries the hours across, the label is sewn on
+  let open=null;
+  if(made&&scrollY<40&&!document.hidden){
+    const s={warp:0,weft:0},x=cloth.getContext('2d'),paint=()=>draw(x,made,s);paint();
+    open=gsap.timeline({onUpdate:paint,onComplete:()=>{open=null}});
+    open.fromTo('#ask',{autoAlpha:0,y:18},{autoAlpha:1,y:0,duration:.35,ease:'power2.out'}).to('#ask',{autoAlpha:0,duration:.3,clearProps:'all'},.95)
+      .to(s,{warp:1,duration:1.2,ease:'none'},.75).to(s,{weft:24,duration:2,ease:'sine.inOut'},1.35)
+      .from('#tag',{autoAlpha:0,y:-46,rotation:-2.5,duration:.6,ease:'back.out(1.7)',clearProps:'all'},2.75)}
+  const skip=()=>{if(open)open.progress(1)},skipOn=['pointerdown','keydown','wheel','touchmove'];skipOn.forEach(n=>addEventListener(n,skip,{passive:true}));
+  // a thread runs under each number, bars grow from the left, the hours take their dye from midnight on
+  document.querySelectorAll('h2').forEach(h=>enter(h,()=>gsap.fromTo(h.querySelectorAll('b'),{'--draw':0},{'--draw':1,duration:.9,delay:.25,stagger:.25,ease:'power2.inOut',clearProps:'--draw'})));
+  document.querySelectorAll('.bars').forEach(b=>enter(b,()=>gsap.from(b.querySelectorAll('.t'),{scaleX:0,transformOrigin:'0 50%',duration:.8,delay:.1,stagger:.05,ease:'power3.out',clearProps:'all'})));
+  document.querySelectorAll('.strip').forEach(b=>enter(b,()=>gsap.from(b,{scaleX:0,transformOrigin:'0 50%',duration:.9,ease:'power3.out',clearProps:'all'})));
+  enter($('heat'),()=>{const c=[...$('heat').querySelectorAll('i')];gsap.from(c,{backgroundColor:'#e8ecf6',duration:.6,delay:i=>.2+(i%24)*.06,ease:'none',clearProps:'backgroundColor'})});
+  moveBars=before=>{[...$('projects').children].forEach(e=>{const was=before.get(e.dataset.name),track=e.querySelector('.t');
+    if(!was){gsap.from(e,{autoAlpha:0,duration:.35,clearProps:'all'});return}
+    const now=reach(track);
+    gsap.from(e,{y:was.top-e.offsetTop,duration:.6,ease:'power3.inOut',clearProps:'all'});gsap.from(track,{scaleX:was.width/(now||1),transformOrigin:'0 50%',duration:.6,ease:'power3.inOut',clearProps:'all'})})};
+  // the last cloth is the card
+  let last=null;enter($('card'),()=>{const s={warp:0,weft:0,tag:0};last=gsap.timeline({onUpdate:()=>card(s),onComplete:()=>{last=null;card()}}).to(s,{warp:1,duration:1,ease:'none'}).to(s,{weft:24,duration:1.8,ease:'sine.inOut'},.5).to(s,{tag:1,duration:.6,ease:'back.out(1.5)'},2)});
+  stopCard=()=>{if(last){last.kill();last=null}};
+  const resized=()=>{skip()};addEventListener('resize',resized);
+  return()=>{watch.forEach(o=>o.disconnect());skipOn.forEach(n=>removeEventListener(n,skip));removeEventListener('resize',resized);stopCard();moveBars=()=>{};open=null;if(made)draw(cloth.getContext('2d'),made,DONE);card()}});
+let late;addEventListener('resize',()=>{clearTimeout(late);late=setTimeout(loom,120)});
+})();
+</script>
+</body>
+</html>

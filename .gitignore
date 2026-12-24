@@ -1,0 +1,11 @@
+__pycache__/
+*.pyc
+.DS_Store
+
+# what the scripts write; it holds project names and the owner's words
+wrap.json
+story.json
+aliases.json
+.cache.sqlite*
+/index.html
+/share.html
