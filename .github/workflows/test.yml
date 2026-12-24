@@ -1,0 +1,55 @@
+name: test
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  numbers:
+    name: ${{ matrix.os }}, Python ${{ matrix.python }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: ubuntu-latest, python: "3.9" }
+          - { os: ubuntu-latest, python: "3.14" }
+          - { os: macos-latest, python: "3.14" }
+          - { os: windows-latest, python: "3.9" }
+          - { os: windows-latest, python: "3.14" }
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: ${{ matrix.python }}
+      - name: Self-test, as a new user runs it
+        run: python scripts/check-skill.py
+      - name: Self-test with time zone data        # Windows has none of its own
+        if: runner.os == 'Windows'
+        run: |
+          python -m pip install --quiet tzdata
+          python scripts/check-skill.py
+
+  page:
+    name: page on ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.14"
+      - run: python -m pip install --quiet playwright
+      - name: Draw a made-up year in Chrome
+        run: python docs/demo.py pictures
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: page-${{ matrix.os }}
+          path: pictures

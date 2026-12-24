@@ -86,6 +86,7 @@ def shoot(page_file):
 
 
 if __name__ == "__main__":
+    os.makedirs(sys.argv[1] if len(sys.argv) > 1 else HERE, exist_ok=True)
     OUT = sys.argv[1] if len(sys.argv) > 1 else HERE
     with tempfile.TemporaryDirectory() as box:
         home = os.path.realpath(box)
