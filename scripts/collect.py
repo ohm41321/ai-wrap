@@ -58,7 +58,7 @@ def native(path):
 
 
 def own_clock():
-    """Git Bash on Windows sets TZ to a name such as Asia/Bangkok. Windows takes that for another time, without a word."""
+    """A Unix shell on Windows (MSYS2) sets TZ=Asia/Bangkok. Windows takes that for another time, without a word."""
     name = os.environ.get("TZ")
     if os.name == "nt" and name and not re.fullmatch(r"[A-Za-z]{3}(?:[+-]?\d{1,2}(?::\d\d){0,2}(?:[A-Za-z]{3})?)?", name):
         import ctypes               # here, because a small Linux may come without it

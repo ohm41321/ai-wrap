@@ -67,11 +67,11 @@ def at(day, clock):
 
 
 # ---- Claude records
-def said(when, text, cwd="/w/alpha", **more):
+def said(when, text, cwd="/way/alpha", **more):
     return {"parentUuid": None, "type": "user", "timestamp": when, "cwd": cwd, "message": {"role": "user", "content": text}, **more}
 
 
-def reply(when, key, tokens, cwd="/w/alpha", blocks=(), model="claude-opus-5", first=False):
+def reply(when, key, tokens, cwd="/way/alpha", blocks=(), model="claude-opus-5", first=False):
     row = {"timestamp": when, "cwd": cwd, "message": {"id": key, "model": model, "content": list(blocks),
            "usage": {"input_tokens": tokens, "output_tokens": 0}}}
     return {"type": "assistant", **row} if first else {"parentUuid": None, "type": "assistant", **row}
@@ -88,7 +88,7 @@ def bash(command, key="t1"):
 
 # ---- Codex records
 class Codex:
-    def __init__(self, sid, cwd="/w/alpha", url="", start=None, **meta):
+    def __init__(self, sid, cwd="/way/alpha", url="", start=None, **meta):
         self.rows, self.n, self.total = [], 0, 0
         meta.update(id=sid, cwd=cwd, git={"repository_url": url} if url else {})
         if start is not None:
@@ -141,8 +141,8 @@ def test_claude(home):
         *[reply(at("05-02", "08:00:00"), "m9", 2_000_000)] * 3])            # a day written three times over, not twice
     copy = {"forkedFrom": {"sessionId": "s1"}}
     write(home, base + "s0-fork.jsonl", [                                    # a fork repeats its parent
-        said(at("05-01", "10:00:00"), "hello there", cwd="/x/beta", **copy),
-        {**reply(at("05-01", "10:01:00"), "m1", 600_000, cwd="/x/beta"), **copy},
+        said(at("05-01", "10:00:00"), "hello there", cwd="/xen/beta", **copy),
+        {**reply(at("05-01", "10:01:00"), "m1", 600_000, cwd="/xen/beta"), **copy},
         reply(at("05-01", "10:07:00"), "m3", 100)])                         # and holds a more complete count of m3
     logged = 600_000 * 2 + 400_000 * 2 + 110                                 # Claude's log counts lines, but not what a fork copied
     write(home, base + "s3.jsonl", [said(at("05-01", "10:00:30"), "run the nightly job", entrypoint="sdk-cli")])
@@ -160,7 +160,7 @@ def test_claude(home):
     check("a fork's copied message and machine messages are not the owner's, one sent while Claude works is", w["totals"]["prompts"], 4)
     check("a longer sentence that starts like the restart message is the owner's", w["talk"]["longest_chars"], len("Continue where you left off. Then add tests"))
     check("a session is one the owner wrote in, and a copied message belongs to the original",
-          (w["totals"]["sessions"], {p["name"]: p["prompts"] for p in w["projects"] if p["prompts"]}), (1, {"w": 4}))
+          (w["totals"]["sessions"], {p["name"]: p["prompts"] for p in w["projects"] if p["prompts"]}), (1, {"way": 4}))
     check("only a git commit outside quotes is a commit", w["crew"]["counts"]["commits"], 1)
     check("other tools are named, not mixed in", (w["coverage"]["other_tools"], w["totals"]["prompts_by_tool"]), ({"antigravity": 1}, {"claude": 4, "codex": 0}))
     check("waiting for the owner is not agent time", w["totals"]["agent_hours"], round((120 + 60) / 3600, 4))
@@ -210,10 +210,10 @@ def test_codex(home):
 def test_projects(home):
     base = ".codex/sessions/2026/06/01/"
     for i, (cwd, url, clock) in enumerate([
-            ("/w/one", "https://github.com/team-a/api.git", "10:00:00"), ("/w/two", "git@github.com:team-b/api.git", "10:14:00"),
+            ("/way/one", "https://github.com/team-a/api.git", "10:00:00"), ("/way/two", "git@github.com:team-b/api.git", "10:14:00"),
             ("/tmp/x", "https://github.com/me/solo", "11:00:00"), (home + "/.codex/worktrees/ab12/demo", "", "12:00:00")]):
         write(home, base + f"rollout-p{i}.jsonl", Codex(f"p{i}", cwd, url).says(at("06-01", clock), "work").rows)
-    write(home, base + "rollout-q.jsonl", Codex("q", "/w/two", "git@github.com:team-b/api.git").says(at("06-01", "10:20:00"), "more").rows)
+    write(home, base + "rollout-q.jsonl", Codex("q", "/way/two", "git@github.com:team-b/api.git").says(at("06-01", "10:20:00"), "more").rows)
     w = collect(home)
     hands = {p["name"]: p["hands"] for p in w["projects"]}
     check("projects by owner, scratch clones and Codex worktrees", sorted(hands), ["demo", "solo", "team-a/api", "team-b/api"])
@@ -244,14 +244,14 @@ def test_windows(home):
     """What only a real Windows can show."""
     write(home, ".claude/projects/-w/s1.jsonl", [said(at("07-01", "12:00:00"), "at noon")])
     hour = lambda w: [h for day in w["heat"] for h, n in enumerate(day) if n]
-    check("a time zone from Git Bash does not move the clock", hour(collect(home, "", "Asia/Bangkok")), hour(collect(home, "", None)))
+    check("a time zone from MSYS2 does not move the clock", hour(collect(home, "", "Asia/Bangkok")), hour(collect(home, "", None)))
     deep = "\\\\?\\" + os.path.normpath(f"{home}/.claude/projects/{'x' * 150}/s2/subagents")
     os.makedirs(deep)
     with open(f"{deep}\\agent-{'y' * 100}.jsonl", "w", encoding="utf-8") as handle:
         handle.write(json.dumps(reply(at("07-01", "12:01:00"), "m1", 5)) + "\n")
     check("a file with a very long path counts", collect(home)["totals"]["claude"], 5)
     for n in range(70):
-        write(home, f".claude/projects/-w/many{n}.jsonl", [said(at("07-02", "12:00:00"), "go")])
+        write(home, f".claude/projects/-w/many{n}.jsonl", [said(at("07-02", f"12:{n // 60:02}:{n % 60:02}"), f"task {n}")])
     check("more sessions and processors than Windows can wait for at once", collect(home, jobs="100")["totals"]["sessions"], 71)
     shutil.rmtree("\\\\?\\" + os.path.normpath(home + "/.claude"))
 
@@ -393,7 +393,7 @@ def test_fork(home, lonely, chain):
     first, more = work(), [said(at("05-01", "11:00:00"), "in the second"), reply(at("05-01", "11:01:00"), "m5", 10, blocks=[bash("ls", "t5")])]
     write(chain, ".claude/projects/-w/s3.jsonl", [{**row, "forkedFrom": {"sessionId": "s2"}} for row in first + more] + new)
     write(chain, ".claude/projects/-w/s4.jsonl", copy + [said(at("05-01", "14:00:00"), "<command-name>/model</command-name>"), said(at("05-01", "14:00:01"), "last")])
-    line = lambda clock, text, sid="s1": {"timestamp": epoch(at("05-01", clock)) * 1000, "display": text, "sessionId": sid, "project": "/w/alpha"}
+    line = lambda clock, text, sid="s1": {"timestamp": epoch(at("05-01", clock)) * 1000, "display": text, "sessionId": sid, "project": "/way/alpha"}
     write(chain, ".claude/history.jsonl", [line("10:00:05", "start, reworded"), line("10:02:00", "/clear"), line("10:30:00", "after the fork"), line("11:00:00", "in the second", "s2")])
     orca(chain, {"a": ("claude", ["s1"], [(at("05-01", "10:00:00"), "start"), (at("05-01", "10:04:00"), None)])})
     w = collect(chain)
@@ -418,9 +418,9 @@ def test_short(home, apart, turns, bare):
     check("without measured time nobody is the longest", (pages[1]["x"]["measured_top"], "นานที่สุด" in pages[1]["story"]["projects"]), (False, False))
     check("nor is there an hour to compare, or a second project", (plain(pages[1], "duo"), plain(pages[1], "persona")), ("ส่งข้อความถึง Claude 2 ครั้ง", "ช่างทอมือใหม่"))
     check("no tokens, no sentence about them", (plain(pages[1], "tokens"), plain(pages[1], "crew")), ("", ""))
-    for i, folder in enumerate(("/w/one/x", "/m/two/x") * 2):
+    for i, folder in enumerate(("/way/one/x", "/man/two/x") * 2):
         write(turns, f".claude/projects/-w/s{i}.jsonl", [said(at("05-01", f"10:{i * 5:02d}:00"), f"turn {i}", folder)])
-    write(turns, ".codex/sessions/2026/05/01/rollout-t.jsonl", Codex("t", "/w/one/x").says(at("05-01", "11:16:00"), "you too").spend(at("05-01", "11:16:30"), 5).rows)
+    write(turns, ".codex/sessions/2026/05/01/rollout-t.jsonl", Codex("t", "/way/one/x").says(at("05-01", "11:16:00"), "you too").spend(at("05-01", "11:16:30"), 5).rows)
     collect(turns)
     render(turns)
     page = page_data(turns)
@@ -456,7 +456,7 @@ def test_messages(home):
         said(at("05-01", "11:00:00"), "nightly job", promptSource="system"), said(at("05-01", "11:10:00"), [])])
     write(home, ".codex/sessions/2026/05/01/rollout-i.jsonl", Codex("i").says(at("05-01", "10:00:00"), "hi").item(
         at("05-01", "10:20:00"), type="UserMessage", content=[{"type": "local_image", "path": "/x.png"}]).rows)
-    line = lambda clock, text, sid="s1": {"timestamp": epoch(at("05-01", clock)) * 1000, "display": text, "sessionId": sid, "project": "/w/alpha"}
+    line = lambda clock, text, sid="s1": {"timestamp": epoch(at("05-01", clock)) * 1000, "display": text, "sessionId": sid, "project": "/way/alpha"}
     write(home, ".claude/history.jsonl", [line("10:00:00", "hello"), line("10:20:30", "hello as it was before an edit"), line("11:20:00", "nightly job"),
                                           line("12:00:00", "lost from the transcript"), line("12:30:00", "! ls"), line("12:40:00", "/clear"),
                                           line("13:00:00", "said once", "gone"), line("13:00:00", "said once", "gone"),
@@ -512,7 +512,7 @@ def test_page(home, single):
         run = render(other)
         check(f"a year with {name} only renders", (run.returncode, run.stderr[-300:]), (0, ""))
     canary = "zebracorp"
-    base = f"/w/{canary}-app"
+    base = f"/way/{canary}-app"
     write(home, ".claude/projects/-w/s1.jsonl", [
         {"type": "ai-title", "aiTitle": canary + " title"},
         said(at("05-01", "10:00:00"), canary + " please", cwd=base), said(at("05-01", "10:05:00"), canary + " please", cwd=base),

@@ -32,12 +32,17 @@ jobs:
           Set-ItemProperty HKLM:\SYSTEM\CurrentControlSet\Control\FileSystem LongPathsEnabled 0
       - name: Self-test, as a new user runs it
         run: python scripts/check-skill.py
-      - name: Self-test from Git Bash              # it sets TZ to a name that Windows reads as another time
+      - name: Self-test from Git Bash
         if: runner.os == 'Windows'
-        shell: bash --login -eo pipefail {0}
-        run: |
-          echo "TZ=$TZ"
-          python scripts/check-skill.py
+        shell: bash
+        run: python scripts/check-skill.py
+      - name: Self-test from MSYS2                 # it sets TZ to a name that Windows reads as another time
+        if: runner.os == 'Windows'
+        shell: cmd
+        env:
+          MSYS2_PATH_TYPE: inherit
+          CHERE_INVOKING: "1"
+        run: C:\msys64\usr\bin\bash.exe --login -c "echo TZ=$TZ && python scripts/check-skill.py"
       - name: Self-test with time zone data        # Windows has none of its own
         if: runner.os == 'Windows'
         run: |
